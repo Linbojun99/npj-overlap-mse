@@ -1,11 +1,11 @@
-# 05_history.R — 随机数与 30 年合成历史（每个重复一条）：真实种群、观测、估计
-# 05_history.R — random numbers and the 30-year synthetic history (one per replicate): true population,
+# 05_history.R — 随机数与 30 年模拟历史（每个重复一条）：真实种群、观测、估计
+# 05_history.R — random numbers and the 30-year simulated history (one per replicate): true population,
 #                observations, estimation
 #
 # 历史阶段结束时得到 HCR 需要的三个参照量 | the history ends with the three references the HCR needs:
 #   state_reference  2017–2019 估计耗竭平均（相对状态的分母）| mean estimated depletion (denominator of relative status)
-#   catch_reference  2020–2022 W+OW 观测渔获平均（渔获乘数的基数）| mean observed W+OW catch (base of the catch scalar)
-#   change_base_catch 2024 年 W+OW 观测渔获（第一次 −5%/+10% 的比较基数）| 2024 W+OW catch (base of the first change limit)
+#   catch_reference  2020–2022 W+OW 观测渔获平均（基线渔获）| mean observed W+OW catch (baseline catch)
+#   change_base_catch 2024 年 W+OW 观测渔获（第一次 −5%/+10% 的比较基数）| 2024 W+OW catch (the catch from which the first change is measured)
 
 if (!exists("q_end")) source("R/04_initialise.R")
 
@@ -23,7 +23,7 @@ for (r in seq_len(N_REP)) {
     implementation_z = matrix(rnorm(n_proj * 4), n_proj, 4),           # 实施误差 | implementation errors
     enso_u           = runif(n_proj),                                  # S3 环境状态 | S3 environmental state
     measure_change_u = matrix(runif(n_proj * n_segments), n_proj, n_segments),  # S1 更换措施 | S1 changes
-    reporting_u      = runif(n_all))                                   # S2 误报幅度 | S2 misreporting size
+    reporting_u      = runif(n_all))                                   # S2 上报误差的大小 | size of the S2 reporting error
 }
 
 # ---- 2. 每个重复跑 30 年历史 | run the 30-year history for each replicate ----
@@ -106,7 +106,7 @@ cat("replicate 1: 2017–2019 estimated depletion", round(i1$state_reference, 4)
     "| 2020–2022 W+OW catch", round(i1$catch_reference, 2), "\n")
 png(file.path(OUT, "05_history_rep1.png"), width = 1400, height = 900, res = 200)
 plot(history_years, i1$true_D, type = "l", lwd = 2, ylim = c(.40, .50),
-     xlab = "Year (synthetic history)", ylab = "Depletion",
+     xlab = "Year (simulated history)", ylab = "Depletion",
      main = "Replicate 1: true (line) and estimated (points) depletion")
 points(history_years, i1$est_D, pch = 16, cex = .6)
 invisible(dev.off())

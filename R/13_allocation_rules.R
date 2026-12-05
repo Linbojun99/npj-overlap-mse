@@ -1,9 +1,9 @@
-# 13_share_rules.R — 补充实验：TAC 的两种范围 × 三种份额规则（补充说明 6、补充表 13、图 5）
-# 13_share_rules.R — supplementary experiment: two scopes of the TAC × three rules for the shares
+# 13_allocation_rules.R — 补充实验：TAC 的两种范围 × 三种分配规则（补充说明 6、补充表 13、图 5）
+# 13_allocation_rules.R — supplementary experiment: two scopes of the TAC × three allocation rules
 #                    (Supplementary Note 6, Supplementary Table 13, Fig. 5)
 #
 # 09 的固定份额由准确上报的渔获算出。这里把上报误差放进算份额所用的渔获历史（历史最后 3 年），并在两种 TAC 范围下
-# 比较三种份额规则：
+# 比较三种分配规则：
 #   范围 A  TAC 适用于 W、OW 船队（MP-A 的范围），份额为这两支船队的份额
 #   范围 B  四支船队的共同 TAC（MP-B），份额为 W、重疊区两支船队合计、E 的份额，重疊区配额按容量分给 OW、OI
 #   规则 fixed_accurate  份额固定为历史最后 3 年上报渔获的份额，这 3 年准确上报
@@ -13,11 +13,11 @@
 # 范围 B 的 updated 就是 07 与 12 的 MP-B，范围 B 的 fixed_accurate 就是 09；这里只运行尚未有结果的 120 个组合
 # （N_REP = 300 时共 36,000 条轨迹），再与已有结果合并。需要先运行 07（CONFIG=reference）、09 与 12（N_REP 相同）。
 # The fixed shares of step 09 are calculated from accurately reported catch. Here the reporting error is placed in
-# the catch history from which the shares are calculated (the last 3 historical years), and three rules for the
-# shares are compared under two scopes of the TAC:
+# the catch history from which the shares are calculated (the last 3 historical years), and three allocation
+# rules are compared under two scopes of the TAC:
 #   scope A  TAC for fleets W and OW (the scope of MP-A), with the shares of these two fleets
 #   scope B  joint TAC for all four fleets (MP-B), with the shares of fleet W, the two overlap fleets together and
-#            fleet E, and the overlap allocation divided between fleets OW and OI by capacity
+#            fleet E, and the allocation of the overlap fleets divided between fleets OW and OI by capacity
 #   rule fixed_accurate  shares fixed at the shares of the catch reported over the last 3 historical years,
 #                        which are reported accurately
 #   rule fixed_error     the same years with the catch of fleets OW and OI multiplied by (1 + b); b follows the
@@ -28,7 +28,7 @@
 # Scope B with updated shares is MP-B of steps 07 and 12, and scope B with fixed_accurate is step 09; only the 120
 # combinations without results are run here (36,000 trajectories with N_REP = 300) and then joined with the
 # existing results. Needs steps 07 (CONFIG=reference), 09 and 12 first (same N_REP).
-#   N_REP=300 Rscript R/13_share_rules.R      # 约 8 分钟 | about 8 min
+#   N_REP=300 Rscript R/13_allocation_rules.R      # 约 8 分钟 | about 8 min
 
 if (!exists("N_REP")) N_REP <- as.integer(Sys.getenv("N_REP", "300"))
 CONFIG <- "reference"
@@ -36,7 +36,7 @@ RUN_CELLS <- NULL
 source("R/00_settings.R")
 source("R/03_parameters.R"); source("R/04_initialise.R"); source("R/05_history.R")
 level_names <- c("under_reporting", "accurate", "over_reporting")       # S2 = −1、0、+1 | S2 = −1, 0, +1
-dest <- file.path(OUT, "13_share_rules"); dir.create(dest, showWarnings = FALSE)
+dest <- file.path(OUT, "13_allocation_rules"); dir.create(dest, showWarnings = FALSE)
 
 # ---- 1. 渔获历史给出的份额 | the shares given by the catch history ----
 # 每个重复、每个上报水平：历史最后 3 年的渔获，OW、OI 乘 (1 + b)，每年一个 b（与 06 的算式相同）
@@ -44,12 +44,12 @@ dest <- file.path(OUT, "13_share_rules"); dir.create(dest, showWarnings = FALSE)
 # multiplied by (1 + b), one b per year (the formula of step 06)
 last_three_years <- (n_hist - cycle + 1):n_hist
 share_rows <- list()
-for (lev in c("accurate", "under_reporting", "over_reporting", "unbiased_error")) for (r in seq_len(N_REP)) {
+for (lev in c("accurate", "under_reporting", "over_reporting", "random_error")) for (r in seq_len(N_REP)) {
   u_years <- draws[[r]]$reporting_u[last_three_years]
   b_years <- c(0, 0, 0)
   if (lev == "under_reporting") b_years <- -abs(misreporting) * (.5 + u_years)            # −0.125 至 −0.375 | −0.125 to −0.375
   if (lev == "over_reporting")  b_years <- abs(misreporting) * (.5 + u_years)             # +0.125 至 +0.375 | +0.125 to +0.375
-  if (lev == "unbiased_error")  b_years <- abs(misreporting) * (.5 + (3 * u_years - 2))   # −0.375 至 +0.375 | −0.375 to +0.375
+  if (lev == "random_error")  b_years <- abs(misreporting) * (.5 + (3 * u_years - 2))   # −0.375 至 +0.375 | −0.375 to +0.375
   catch_years <- init[[r]]$catch_history
   catch_years[, c("OW", "OI")] <- catch_years[, c("OW", "OI")] * (1 + b_years)
   share_years <- colSums(catch_years) / sum(catch_years)
@@ -68,23 +68,23 @@ write.csv(share_summary, file.path(dest, "shares_of_the_catch_history.csv"), row
 cat("\n== shares of the catch history (proportions) ==\n"); print(as.data.frame(share_summary), digits = 4)
 
 # ---- 2. 九次闭环运行（06）| nine closed-loop runs (step 06) ----
-# 每一行是一次运行：范围、规则、是否为无偏误差。无偏误差只用准确上报的 8 个情景（同 12）；
+# 每一行是一次运行：范围、规则、是否为随机误差。随机误差只用准确上报的 8 个情景（同 12）；
 # fixed_error 在准确上报时与 fixed_accurate 相同，所以只跑少报与多报的 16 个情景。
-# Each row is one run: scope, rule and whether the error is unbiased. Unbiased error uses the 8 scenarios with
+# Each row is one run: scope, rule and whether the error is the random error. Random error uses the 8 scenarios with
 # accurate reporting (as in step 12); with accurate reporting fixed_error equals fixed_accurate, so it is run in
 # the 16 scenarios with under- and over-reporting only.
 runs <- data.frame(
   scope    = c("A", "A", "A", "A", "A", "A", "B", "B", "B"),
   rule     = c("fixed_accurate", "fixed_accurate", "fixed_error", "fixed_error", "updated", "updated",
                "fixed_accurate", "fixed_error", "fixed_error"),
-  unbiased = c(FALSE, TRUE, FALSE, TRUE, FALSE, TRUE, TRUE, FALSE, TRUE))
+  random_error = c(FALSE, TRUE, FALSE, TRUE, FALSE, TRUE, TRUE, FALSE, TRUE))
 run_metrics <- list()
 for (run_i in seq_len(nrow(runs))) {
   run_scope <- runs$scope[run_i]; run_rule <- runs$rule[run_i]
-  UNBIASED_ERROR <- runs$unbiased[run_i]
+  RANDOM_ERROR <- runs$random_error[run_i]
   RUN_CELLS <- design$case_id                                            # 全部 24 个情景 | all 24 scenarios
   if (run_rule == "fixed_error") RUN_CELLS <- design$case_id[design$S2 != 0]
-  if (UNBIASED_ERROR) RUN_CELLS <- design$case_id[design$S2 == 0]
+  if (RANDOM_ERROR) RUN_CELLS <- design$case_id[design$S2 == 0]
   HISTORY_ERROR <- run_rule == "fixed_error"                             # 误差是否进入渔获历史 | error in the catch history or not
   if (run_scope == "A") {
     RUN_MPS <- "MP-A WCPFC TAC"                                          # TAC 只给 W、OW | TAC for fleets W and OW
@@ -95,10 +95,10 @@ for (run_i in seq_len(nrow(runs))) {
     SHARES_W_OW <- "equilibrium"
     FIXED_SHARES <- TRUE                                                 # 两种固定规则 | both fixed rules
   }
-  cat("\n==== run", run_i, "of", nrow(runs), "| scope", run_scope, "| rule", run_rule, "| unbiased error", UNBIASED_ERROR, "====\n")
+  cat("\n==== run", run_i, "of", nrow(runs), "| scope", run_scope, "| rule", run_rule, "| random error", RANDOM_ERROR, "====\n")
   source("R/06_closed_loop.R")
   metrics$scope <- run_scope; metrics$rule <- run_rule
-  metrics$level <- if (UNBIASED_ERROR) "unbiased_error" else level_names[match(metrics$S2, c(-1, 0, 1))]
+  metrics$level <- if (RANDOM_ERROR) "random_error" else level_names[match(metrics$S2, c(-1, 0, 1))]
   metrics$S2 <- NULL
   run_metrics[[run_i]] <- metrics
 }
@@ -108,21 +108,21 @@ con <- gzfile(file.path(dest, "replicate_metrics.csv.gz"), "wt"); write.csv(new_
 cat("SB/SB_F=0 below the limit reference point in any year of the evaluation period:", sum(new_runs$P_ever_LRP), "of", nrow(new_runs), "trajectories\n")
 
 # ---- 3. 并入已有结果 | join the existing results ----
-# 范围 B 的 updated：07 的 MP-B（三个上报水平）与 12 的 MP-B（无偏误差）；范围 B 的 fixed_accurate：09。
+# 范围 B 的 updated：07 的 MP-B（三个上报水平）与 12 的 MP-B（随机误差）；范围 B 的 fixed_accurate：09。
 # 准确上报时两种固定规则是同一次运行，把该水平复制给 fixed_error，供配对使用。
-# Scope B with updated shares: MP-B of step 07 (three reporting levels) and of step 12 (unbiased error); scope B
+# Scope B with updated shares: MP-B of step 07 (three reporting levels) and of step 12 (random error); scope B
 # with fixed_accurate: step 09. With accurate reporting the two fixed rules are the same run, so that level is
 # copied to fixed_error for the pairing.
 outcomes <- c("mean_D", "relative_catch", "uncaught_quota_ratio", "quota_fully_caught_W", "quota_fully_caught_OW")
 columns <- c("scope", "rule", "level", "rep", "S1", "S3", "S4", outcomes)
 main <- read.csv(gzfile(file.path(OUT, "07_reference", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B joint TAC", rep <= N_REP)
-unbiased <- read.csv(gzfile(file.path(OUT, "12_unbiased_error", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B joint TAC", rep <= N_REP)
+random_error <- read.csv(gzfile(file.path(OUT, "12_random_error", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B joint TAC", rep <= N_REP)
 fixed <- read.csv(gzfile(file.path(OUT, "09_fixed_shares", "replicate_metrics.csv.gz"))) |> filter(rep <= N_REP)
-stopifnot(max(main$rep) == N_REP, max(unbiased$rep) == N_REP, max(fixed$rep) == N_REP)
+stopifnot(max(main$rep) == N_REP, max(random_error$rep) == N_REP, max(fixed$rep) == N_REP)
 main$scope <- "B"; main$rule <- "updated"; main$level <- level_names[match(main$S2, c(-1, 0, 1))]
-unbiased$scope <- "B"; unbiased$rule <- "updated"; unbiased$level <- "unbiased_error"
+random_error$scope <- "B"; random_error$rule <- "updated"; random_error$level <- "random_error"
 fixed$scope <- "B"; fixed$rule <- "fixed_accurate"; fixed$level <- level_names[match(fixed$S2, c(-1, 0, 1))]
-all_runs <- bind_rows(new_runs[columns], main[columns], unbiased[columns], fixed[columns])
+all_runs <- bind_rows(new_runs[columns], main[columns], random_error[columns], fixed[columns])
 accurate_fixed <- all_runs[all_runs$rule == "fixed_accurate" & all_runs$level == "accurate", ]
 accurate_fixed$rule <- "fixed_error"
 all_runs <- bind_rows(all_runs, accurate_fixed)
@@ -136,7 +136,7 @@ stopifnot(nrow(all_runs) == 2 * 3 * 4 * 8 * N_REP, !any(duplicated(all_runs[c("s
 keys <- c("scope", "rule", "rep", "S1", "S3", "S4")
 accurate <- all_runs[all_runs$level == "accurate", ]
 effects <- list(); effects_S1 <- list()
-for (lev in c("under_reporting", "over_reporting", "unbiased_error")) for (o in outcomes) {
+for (lev in c("under_reporting", "over_reporting", "random_error")) for (o in outcomes) {
   base <- accurate[c(keys, o)]; names(base)[ncol(base)] <- "base"
   z <- inner_join(all_runs[all_runs$level == lev, c(keys, o)], base, by = keys)
   stopifnot(nrow(z) == 6 * 8 * N_REP)                                    # 每种范围与规则、每个重复各 8 对 | 8 pairs per scope, rule and replicate
@@ -191,13 +191,13 @@ table13 <- effects |> filter(metric %in% names(rows13)) |>
                         formatC(signif(se, 2), digits = 2, format = "fg", flag = "#")),
          cell = ifelse(abs(value) >= 0.005, large, ifelse(abs(value) < 1e-12, "0", small)),
          scope = c(A = "Fleets W and OW", B = "Joint TAC for all four fleets")[scope],
-         reporting = factor(c(under_reporting = "Under-reporting", over_reporting = "Over-reporting", unbiased_error = "Unbiased error")[level],
-                            c("Under-reporting", "Over-reporting", "Unbiased error")),
+         reporting = factor(c(under_reporting = "Under-reporting", over_reporting = "Over-reporting", random_error = "Random error")[level],
+                            c("Under-reporting", "Over-reporting", "Random error")),
          outcome = factor(rows13[metric], rows13)) |>
   select(scope, reporting, outcome, rule, cell) |> pivot_wider(names_from = rule, values_from = cell) |>
   arrange(scope, reporting, outcome) |> select(scope, reporting, outcome, fixed_accurate, fixed_error, updated)
 write.csv(table13, file.path(dest, "supplementary_table_13.csv"), row.names = FALSE)
-cat("\n== Supplementary Table 13: effects of reporting error under three rules for the shares and two scopes of the TAC ==\n")
+cat("\n== Supplementary Table 13: effects of reporting error under three allocation rules and two scopes of the TAC ==\n")
 print(as.data.frame(table13), right = FALSE)
 
 # ---- 8. 正文引用的数值 | the values quoted in the Article ----

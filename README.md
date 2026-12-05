@@ -14,10 +14,10 @@ for c in reference adult_M_0.24 adult_M_0.36 adult_M_0.54 steepness_0.65 steepne
   CONFIG=$c N_REP=300 Rscript R/07_experiment.R > output/07_$c.log &
 done; wait
 Rscript R/08_effects.R                    # effects, Supplementary Tables 9 and 15
-N_REP=300 Rscript R/09_fixed_shares.R     # fixed reported shares under MP-B
+N_REP=300 Rscript R/09_fixed_shares.R     # fixed shares under MP-B
 N_REP=300 Rscript R/11_external_catch.R   # catch outside the scope of the MP
-N_REP=300 Rscript R/12_unbiased_error.R   # unbiased reporting error
-N_REP=300 Rscript R/13_share_rules.R      # fixed shares from a catch history reported with error
+N_REP=300 Rscript R/12_random_error.R     # random reporting error with a mean of zero
+N_REP=300 Rscript R/13_allocation_rules.R # three allocation rules under two scopes of the TAC
 Rscript R/14_figures.R                    # Figs 1–6 and Supplementary Figs 1–4
 ```
 

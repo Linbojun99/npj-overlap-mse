@@ -93,7 +93,7 @@ q_initial <- q_end / effort_creep^(n_hist - 1)       # 历史第 1 年 | first h
 N_start <- fit$o$state                               # 历史第 1 年的种群 | population at the start of the history
 tr_alloc <- unname(fit$o$catch_gear[5] / fit$o$catch["W"])   # W 母配额中 TR 的固定比例 | fixed TR fraction of the parent W quota
 realised_share <- unname(fit$share)
-# 参考船队份额：平衡耗竭 0.56（同 04）| reference shares: equilibrium depletion 0.56 (as in 04)
+# 平衡份额：平衡耗竭 0.56（同 04）| equilibrium shares: equilibrium depletion 0.56 (as in 04)
 scale_gear <- uniroot(function(sx) { F4 <- q_end * effort_end * sx; sum(gear_equilibrium(c(F4, F4[1] * tr_ratio))$SB) / SB0 - illustrative_target },
                       c(.001, 3), tol = 1e-10)$root
 F4 <- q_end * effort_end * scale_gear; eq_gear <- gear_equilibrium(c(F4, F4[1] * tr_ratio))
@@ -265,7 +265,7 @@ for (cell_id in design$case_id) {
         ch_WI <- 0L; ch_IW <- 0L
         decision_year <- (y - 1) %% cycle == 0
         if (decision_year) {
-          # ---- 5.3 HCR 与变化限制（同 06）| HCR and change limit (as in 06) ----
+          # ---- 5.3 HCR 与渔获最大变幅（同 06）| HCR and maximum change in catch (as in 06) ----
           decision_D <- mean(recent_D)
           rs <- decision_D / i0$state_reference
           zz <- pmin(1, pmax(0, (rs - x1) / (x2 - x1)))
@@ -296,7 +296,7 @@ for (cell_id in design$case_id) {
             tot <- sum(targets[c("OW", "OI")]); den <- sum(capacity[c("OW", "OI")])
             targets[c("OW", "OI")] <- if (den > 0) tot * capacity[c("OW", "OI")] / den else 0
           }
-          # ---- 5.5 预测重疊区配额利用率（估计种群、平均移动）| predicted overlap quota use (estimated numbers, mean movement) ----
+          # ---- 5.5 预测重疊区配额下的努力量（估计种群、平均移动）| predicted effort of the overlap fleets under the quotas (estimated numbers, mean movement) ----
           # 换措施的概率只用 OW、OI 的预测努力量，所以只解 R2 | switching uses only the OW and OI forecasts, so only R2 is solved
           Nm_p <- t(movement) %*% est
           available <- capacity; ov <- sum(available[c("OW", "OI")])

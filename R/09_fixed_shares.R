@@ -1,10 +1,10 @@
-# 09_fixed_shares.R — 补充实验：MP-B 固定上报份额（补充说明 6、补充表 12、图 5）
-# 09_fixed_shares.R — supplementary experiment: MP-B with fixed reported shares (Supplementary Note 6, Supplementary
+# 09_fixed_shares.R — 补充实验：MP-B 的固定份额（补充说明 6、补充表 12、图 5）
+# 09_fixed_shares.R — supplementary experiment: MP-B with fixed shares (Supplementary Note 6, Supplementary
 #                     Table 12, Fig. 5)
 #
 # MP-B 每 3 年按最近 3 年上报渔获份额重新分配共同 TAC。这里把份额固定在预测开始时的值（历史最后 3 年），
-# 其余（HCR、TAC 换算、重疊区按容量分配、误报进入估计方法）不变。需要先运行 07（CONFIG=reference）。
-# MP-B re-divides the joint TAC every 3 years by the last 3 years' reported shares. Here the shares are frozen at
+# 其余（HCR、TAC 换算、重疊区按容量分配、上报误差进入估计方法）不变。需要先运行 07（CONFIG=reference）。
+# MP-B re-divides the joint TAC every 3 years by the shares of the catch reported over the last 3 years. Here the shares are frozen at
 # their values at the start of the projection (last 3 historical years); everything else is unchanged.
 # Needs step 07 for CONFIG=reference first.
 # 这里算份额的 3 年渔获历史准确上报；13 把上报误差放进这段渔获历史。
@@ -18,7 +18,7 @@ source("R/00_settings.R")
 RUN_CELLS <- design$case_id                       # 全部 24 个情景 | all 24 scenarios
 RUN_MPS <- "MP-B joint TAC"                       # 只跑 MP-B | MP-B only
 FIXED_SHARES <- TRUE                              # 06 中 MP-B 的分配改用固定份额 | step 06 uses the fixed shares for MP-B
-UNBIASED_ERROR <- FALSE                           # 上报误差与主实验相同 | reporting error as in the main experiment
+RANDOM_ERROR <- FALSE                           # 上报误差与主实验相同 | reporting error as in the main experiment
 HISTORY_ERROR <- FALSE                            # 算份额的渔获历史准确上报 | the catch history behind the shares is reported accurately
 
 # ---- 1. 运行 03–06 | run steps 03–06 ----

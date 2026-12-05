@@ -15,9 +15,9 @@ if (!exists("init")) source("R/05_history.R")
 # ---- 0. 本次运行的选择（可在 source 之前覆盖）| choices for this run (override before sourcing) ----
 if (!exists("RUN_CELLS"))    RUN_CELLS <- "C05"          # 情景 | scenarios
 if (!exists("RUN_MPS"))      RUN_MPS <- mps              # 候选 MP | candidate MPs
-if (!exists("FIXED_SHARES")) FIXED_SHARES <- FALSE       # TRUE = MP-B 固定上报份额（补充实验，见 09）| fixed shares under MP-B (step 09)
-if (!exists("UNBIASED_ERROR")) UNBIASED_ERROR <- FALSE   # TRUE = 重疊区上报渔获的无偏误差（补充实验，见 12）| unbiased reporting error (step 12)
-# 份额规则的补充实验（见 13）| the supplementary experiment on the rules for the shares (step 13)
+if (!exists("FIXED_SHARES")) FIXED_SHARES <- FALSE       # TRUE = MP-B 的固定份额（补充实验，见 09）| fixed shares under MP-B (step 09)
+if (!exists("RANDOM_ERROR")) RANDOM_ERROR <- FALSE   # TRUE = 重疊区上报渔获的随机误差，均值为零（补充实验，见 12）| random reporting error with a mean of zero (step 12)
+# 分配规则的补充实验（见 13）| the supplementary experiment on the allocation rules (step 13)
 if (!exists("HISTORY_ERROR")) HISTORY_ERROR <- FALSE     # TRUE = 固定份额所用的历史最后 3 年渔获带上报误差 | the catch history of the fixed shares carries the reporting error
 if (!exists("SHARES_W_OW"))  SHARES_W_OW <- "equilibrium"   # MP-A 中 W、OW 的份额：平衡份额（论文的 MP-A）、"fixed" 或 "updated" | shares of fleets W and OW under MP-A: equilibrium (MP-A of the Article), "fixed" or "updated"
 VERBOSE <- length(RUN_CELLS) == 1 && N_REP <= 5          # 小运行才逐年打印 | print years only for small runs
@@ -41,8 +41,8 @@ for (cell_id in RUN_CELLS) {
       N <- i0$N; U <- i0$U; est <- i0$est; U_history <- i0$U_history
       target_D <- target_relative * i0$true_state_reference          # 评估目标 | evaluation target
       recent_catch <- i0$catch_history; recent_D <- i0$depletion_history   # 最近 3 年 | last 3 years
-      # 重疊区 60 个决策单元：40 个适用 WCPFC 措施，20 个适用 IATTC 措施（容量 0.2 : 0.1）
-      # 60 decision units in the overlap: 40 under WCPFC and 20 under IATTC measures (capacity 0.2 : 0.1)
+      # 重疊区容量分为 60 段：40 段适用 WCPFC 措施，20 段适用 IATTC 措施（容量 0.2 : 0.1）
+      # 60 segments of capacity in the overlap area: 40 under WCPFC and 20 under IATTC measures (capacity 0.2 : 0.1)
       nW <- round(n_segments * effort_end[["OW"]] / sum(effort_end[c("OW", "OI")]))
       seg_measure <- c(rep("W", nW), rep("I", n_segments - nW))
       seg_capacity <- rep(sum(effort_end[c("OW", "OI")]) / n_segments, n_segments)
@@ -60,7 +60,7 @@ for (cell_id in RUN_CELLS) {
       history_catch <- i0$catch_history
       if (HISTORY_ERROR) {
         u_history <- d$reporting_u[(n_hist - cycle + 1):n_hist]
-        b_history <- if (UNBIASED_ERROR) abs(misreporting) * (.5 + (3 * u_history - 2)) else bias_centre * (.5 + u_history)
+        b_history <- if (RANDOM_ERROR) abs(misreporting) * (.5 + (3 * u_history - 2)) else bias_centre * (.5 + u_history)
         history_catch[, c("OW", "OI")] <- history_catch[, c("OW", "OI")] * (1 + b_history)
       }
       fixed_shares <- colSums(history_catch) / sum(history_catch)
@@ -76,7 +76,7 @@ for (cell_id in RUN_CELLS) {
         ch_WI <- 0L; ch_IW <- 0L
         decision_year <- (y - 1) %% cycle == 0                       # 第 1、4、7…19 年决策 | decisions in years 1, 4, …, 19
         if (decision_year) {
-          # ---- 3. HCR：相对状态 → 渔获乘数 → 建议渔获 | HCR: relative status → catch scalar → HCR catch ----
+          # ---- 3. HCR：相对资源状态 → 渔获系数 → 基线渔获 × 系数 | HCR: relative stock status → catch scalar → baseline catch × scalar ----
           decision_D <- mean(recent_D)                               # 最近 3 年估计耗竭 | last 3 estimated depletions
           rs <- decision_D / i0$state_reference                      # 相对 2017–2019 | relative to 2017–2019
           zz <- pmin(1, pmax(0, (rs - x1) / (x2 - x1)))
@@ -84,7 +84,7 @@ for (cell_id in RUN_CELLS) {
           scalar <- ifelse(rs < x2, y1 + (y2 - y1) * rise,
                            y2 + (y4 - y2) * pmin(1, pmax(0, (rs - x3) / (x4 - x3))))
           hcr_tac <- i0$catch_reference * scalar
-          # ---- 4. 变化限制：上次 TAC 的 95%–110% | change limit: 95–110% of the previous TAC ----
+          # ---- 4. 渔获最大变幅：上次 TAC 的 95%–110% | maximum change in catch: 95–110% of the previous TAC ----
           previous_tac <- tac
           lower_lim <- change_bounds[1] * previous_tac; upper_lim <- change_bounds[2] * previous_tac
           tac <- min(upper_lim, max(lower_lim, hcr_tac))
@@ -92,7 +92,7 @@ for (cell_id in RUN_CELLS) {
           # ---- 5. 四个 MP 的配额分配 | allocation under the four MPs ----
           targets <- setNames(rep(Inf, 4), fleets); deduction <- 0
           if (mp_i == 2) {
-            # MP-B：共同 TAC 覆盖四支船队，按最近 3 年上报渔获份额分配 | joint TAC over all fleets, by recent reported shares
+            # MP-B：共同 TAC 覆盖四支船队，按最近 3 年上报渔获的份额分配 | joint TAC over all fleets, by the shares of the catch reported over the last 3 years
             if (FIXED_SHARES) {
               targets <- tac / sum(share_ref[c("W", "OW")]) * fixed_shares
             } else {
@@ -101,7 +101,7 @@ for (cell_id in RUN_CELLS) {
               targets <- tac / managed_share * obs_sh
             }
           } else {
-            # MP-A、C、D：TAC 只给 W 和 OW，按固定参考份额 | TAC for W and OW only, by fixed reference shares
+            # MP-A、C、D：TAC 只给 W 和 OW，按平衡份额 | TAC for W and OW only, by the equilibrium shares
             targets[c("W", "OW")] <- tac * share_ref[c("W", "OW")] / managed_share
             if (mp_i == 1 && SHARES_W_OW != "equilibrium") {
               # 补充实验（13）：W、OW 的份额改用固定份额，或最近 3 年上报渔获的份额；两者之和归一
@@ -122,7 +122,7 @@ for (cell_id in RUN_CELLS) {
             tot <- sum(targets[c("OW", "OI")]); den <- sum(capacity[c("OW", "OI")])
             targets[c("OW", "OI")] <- if (den > 0) tot * capacity[c("OW", "OI")] / den else 0
           }
-          # ---- 6. 预测配额利用率（用估计种群、平均移动）| predicted quota use (estimated numbers, mean movement) ----
+          # ---- 6. 预测配额下的努力量（用估计种群、平均移动）| predicted effort under the quotas (estimated numbers, mean movement) ----
           Nm_p <- t(movement) %*% est
           available <- capacity; ov <- sum(available[c("OW", "OI")])
           if (ov > cap) available[c("OW", "OI")] <- available[c("OW", "OI")] * cap / ov
@@ -137,7 +137,7 @@ for (cell_id in RUN_CELLS) {
           }
           pred_effort <- Fp / q
           # ---- 7. S1：重疊区船队选择适用措施 | S1: overlap fleets choose applicable measures ----
-          # 利用率差 = OI 利用率 − OW 利用率；差超过 0.05 时按 logit 概率换到另一方 | switch by a logit of the utilisation gap
+          # 容量利用率 = 预测努力量 / 容量；差 = OI − OW，超过 0.05 时按 logit 概率换到另一方 | capacity utilization = predicted effort / capacity; switch by a logit of the difference
           use_OW <- if (capacity[["OW"]] > 0) pred_effort[["OW"]] / capacity[["OW"]] else as.numeric(targets[["OW"]] > 0)
           use_OI <- if (capacity[["OI"]] > 0) pred_effort[["OI"]] / capacity[["OI"]] else as.numeric(targets[["OI"]] > 0)
           gap <- use_OI - use_OW
@@ -200,9 +200,9 @@ for (cell_id in RUN_CELLS) {
         U <- matrix(0, 3, A); U[, 2:A] <- survu[, 1:(A - 1)]; U[, A] <- U[, A] + survu[, A]; U[, 1] <- recu * recruit_share
         # ---- 10. 观测：S2 把重疊区上报渔获乘 (1 + b) | observation: S2 multiplies reported overlap catch by (1 + b) ----
         bias <- if (S2 != 0) bias_centre * (.5 + d$reporting_u[k]) else 0
-        # 无偏误差（12）：同一个 u 换成 3u − 2，b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375，在 −0.375 与 0.375 之间均匀分布
-        # unbiased error (step 12): the same u replaced by 3u − 2, so b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375, uniform on ±0.375
-        if (UNBIASED_ERROR) bias <- abs(misreporting) * (.5 + (3 * d$reporting_u[k] - 2))
+        # 随机误差（12）：同一个 u 换成 3u − 2，b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375，在 −0.375 与 0.375 之间均匀分布
+        # random error (step 12): the same u replaced by 3u − 2, so b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375, uniform on ±0.375
+        if (RANDOM_ERROR) bias <- abs(misreporting) * (.5 + (3 * d$reporting_u[k] - 2))
         reported <- catch * exp(sigma_catch * d$catch_z[k, ] - .5 * sigma_catch^2)
         reported[c("OW", "OI")] <- reported[c("OW", "OI")] * (1 + bias)
         index <- VB * exp(sigma_index * d$index_z[k, ] - .5 * sigma_index^2)
@@ -278,7 +278,7 @@ for (cell_id in RUN_CELLS) {
         P_below_LRP = mean(De < limit_reference), P_ever_LRP = as.numeric(any(De < limit_reference)),
         P_below_42 = mean(De < diagnostic_threshold), P_ever_42 = as.numeric(any(De < diagnostic_threshold)),
         mean_D = mean(De), mean_relative_D = mean(De / i0$true_state_reference),
-        mae_target = mean(abs(De - target_D)),                         # 绝对目标误差 | absolute target error
+        mae_target = mean(abs(De - target_D)),                         # 与目标的绝对偏离 | absolute deviation from the target
         mean_target = mean(rep(target_D, length(e))), signed_target_gap = mean(De - target_D),
         mean_catch = mean(Ce),
         AAV = if (sum(head(Ce, -1)) > 0) sum(abs(diff(Ce))) / sum(head(Ce, -1)) else NA_real_,

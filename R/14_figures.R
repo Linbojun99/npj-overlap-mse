@@ -48,7 +48,7 @@ legend_keys <- list(
               list(label = "Hooks", fill = PURPLE, rect = TRUE), list(label = "Albacore weight", fill = OCHRE, rect = TRUE),
               list(label = "Albacore number", fill = GREEN, rect = TRUE)),
   Fig2 = list(list(label = "Catch scalar", col = NAVY, lty = 1), list(label = "Control points of CMM 2025-01", col = "grey20", pch = 16),
-              list(label = "Target reference point", col = "black", lty = 2, lwd = 1.1), list(label = "Implementation factor", fill = "white", rect = TRUE)),
+              list(label = "Target reference point", col = "black", lty = 2, lwd = 1.1), list(label = "Experimental factor", fill = "white", rect = TRUE)),
   Fig3 = list(list(label = "MP-A", col = NAVY, lty = 1, lwd = 2.2), list(label = "MP-B", col = RED, lty = 1, lwd = 2.2),
               list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
   FigS1 = list(list(label = "MP-C", col = OCHRE, lty = 1, lwd = 2.2), list(label = "MP-D", col = PURPLE, lty = 1, lwd = 2.2),
@@ -176,7 +176,7 @@ cards <- rbind(data.frame(x = c(0.8, 3.9, 7.0), y = 5.5, w = 2.25, head = c("R1 
 band <- 0.42                                         # 方框顶部灰条的高度 | height of the grey band on top of each box
 arrows <- data.frame(x = c(3.5, 7.95, 6.5, 2.05), y = c(3.7, 3.2, 1.1, 1.6), xend = c(6.5, 7.95, 3.5, 2.05), yend = c(3.7, 1.6, 1.1, 3.2))
 links <- data.frame(x = c(3.05, 6.15), xend = c(3.9, 7.0), y = 5.85)          # 区域之间的鱼群移动 | movement between regions
-tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S2"))   # 实施因子 | implementation factors
+tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S2"))   # 实验因子 | experimental factors
 notes <- data.frame(x = c(5, 8.1, 5, 2.2), y = c(3.47, 2.4, 0.85, 2.4), label = c("Catch and indices", "Reported catch\nand indices", "Estimated stock status", "Removals"), hjust = c(0.5, 0, 0.5, 0))
 p2ab <- ggplot() +
   geom_rect(data = cards, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + 1), fill = "white", colour = "black", linewidth = 0.45) +
@@ -250,15 +250,15 @@ for (fig in c("Fig3", "FigS1")) {
 }
 
 # ================================================================ 图 4 | Figure 4
-# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应，含无偏误差（12）| effects of the implementation factors in the reference case,
-# with the unbiased error of step 12
+# 参考配置下实验因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）| effects of the experimental factors in the reference case,
+# with the random error of step 12
 marg <- read_csv(file.path(OUT, "08_analysis", "marginal.csv"), show_col_types = FALSE) |> filter(config_id == "reference") |>
   select(mp, contrast, metric, estimate, mcse)
-unbiased <- read_csv(file.path(OUT, "12_unbiased_error", "effects.csv"), show_col_types = FALSE) |> filter(level == "unbiased_error") |>
-  transmute(mp, contrast = "unbiased", metric, estimate, mcse)
-factor_rows <- c("S1+" = "S1 Choice of applicable measures", "S2-" = "S2 Under-reporting", "S2+" = "S2 Over-reporting", "unbiased" = "S2 Unbiased error",
+random_error <- read_csv(file.path(OUT, "12_random_error", "effects.csv"), show_col_types = FALSE) |> filter(level == "random_error") |>
+  transmute(mp, contrast = "random_error", metric, estimate, mcse)
+factor_rows <- c("S1+" = "S1 Choice of applicable measures", "S2-" = "S2 Under-reporting", "S2+" = "S2 Over-reporting", "random_error" = "S2 Random error",
                  "S3+" = "S3 Time-varying movement", "S4+" = "S4 Catch outside the MP\n(fleet E capacity +3% per year)")
-effects4 <- bind_rows(marg, unbiased) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
+effects4 <- bind_rows(marg, random_error) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
   mutate(row = match(contrast, names(factor_rows)), mp = MP[match(mp, MP_LONG)], estimate = 100 * estimate, mcse = 100 * mcse)
 p4 <- list()
 for (j in 1:2) {
@@ -283,16 +283,16 @@ ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.
 write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), factor = contrast, mp, estimate, mcse), file.path(FIG, "Fig4_factor_effects_data.csv"))
 
 # ================================================================ 图 5 | Figure 5
-# 上报误差与份额规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的共同 TAC）
-# × 三种份额规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
+# 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的共同 TAC）
+# × 三种分配规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
 # 空心方块 = 固定份额，渔获历史准确上报。三种规则画法相同：连线、±1.96 MCSE 与符号。
-# Reporting error and the rules for the shares (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
+# Reporting error and the allocation rules (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
 # fleets W and OW; bottom row, joint TAC for all four fleets) × three rules × four reporting levels. Red squares =
 # shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; open
 # squares = fixed shares, catch history reported accurately. The three rules are drawn alike, with a line,
 # ±1.96 MCSE and symbols.
-levels5 <- read_csv(file.path(OUT, "13_share_rules", "levels_other_factors_off.csv"), show_col_types = FALSE)
-level_names <- c(under_reporting = "Under", accurate = "Accurate", unbiased_error = "Unbiased error", over_reporting = "Over")   # x 轴顺序 | x-axis order
+levels5 <- read_csv(file.path(OUT, "13_allocation_rules", "levels_other_factors_off.csv"), show_col_types = FALSE)
+level_names <- c(under_reporting = "Under", accurate = "Accurate", random_error = "Random error", over_reporting = "Over")   # x 轴顺序 | x-axis order
 level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0), guide = guide_axis(n.dodge = 2))
 RULE_COL <- c(updated = RED, fixed_error = NAVY, fixed_accurate = "black")
 RULE_SHAPE <- c(updated = 15, fixed_error = 17, fixed_accurate = 22)

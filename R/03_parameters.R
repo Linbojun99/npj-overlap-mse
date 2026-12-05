@@ -45,18 +45,18 @@ effort_creep <- 1.01                                    # 可捕系数每年增�
 epo_growth <- .03                                       # S4：E 容量每年再增 3% | S4: E capacity grows a further 3% per year
 
 # ---- 5. 时间 | time ----
-n_hist <- 30L; n_proj <- 20L                            # 合成历史 30 年，预测 20 年 | 30-year history, 20-year projection
+n_hist <- 30L; n_proj <- 20L                            # 模拟历史 30 年，预测 20 年 | 30-year simulated history, 20-year projection
 history_years <- 1995:2024                              # 历史年的日历标签 | calendar labels of the history
 evaluation_years <- 11:20                               # 评估期 = 预测第 11–20 年 | evaluation period
-cycle <- 3L                                             # 每 3 年一次决策（CMM 2025-01）| decision every 3 years
+cycle <- 3L                                             # 管理期 3 年（CMM 2025-01）| 3-year management period
 
 # ---- 6. HCR（CMM 2025-01 附件 I）| harvest control rule (CMM 2025-01 Annex I) ----
-# 控制点（相对状态，渔获乘数）| control points (relative status, catch scalar)
+# 控制点（相对资源状态，渔获系数）| control points (relative stock status, catch scalar)
 hcr_points <- rbind(c(.37, .20), c(.94, 1.09), c(1.29, 1.09), c(1.59, 1.29))
 hcr_curvature <- 10                                     # 0.37–0.94 之间的指数段 | exponential section between 0.37 and 0.94
-change_bounds <- c(.95, 1.10)                           # 每次决策 −5%/+10% | −5%/+10% per decision
+change_bounds <- c(.95, 1.10)                           # 渔获最大变幅 −5%/+10% | maximum change in catch, −5%/+10%
 state_reference_years <- 2017:2019                      # 相对状态的分母 | denominator of relative status
-catch_reference_years <- 2020:2022                      # 渔获乘数的基数 | base of the catch scalar
+catch_reference_years <- 2020:2022                      # 基线渔获的年份 | years of the baseline catch
 target_relative <- .96                                  # 目标 = 0.96 × 2017–2019 耗竭 | target = 0.96 × 2017–2019 depletion
 unfished_window <- 10L                                  # 未捕捞参照：前 10 年平均 | unfished reference: preceding 10-year mean
 limit_reference <- .20                                  # 限制参考点 | limit reference point
@@ -64,13 +64,13 @@ diagnostic_threshold <- .42                             # 诊断阈值 | diagnos
 
 # ---- 7. 初始化与估计方法 | initialisation and estimation method ----
 start_depletion <- .45                                  # 历史末年的耗竭 | depletion at the end of the history
-illustrative_target <- .56                              # 定参考船队份额的平衡耗竭 | equilibrium depletion for reference fleet shares
+illustrative_target <- .56                              # 定平衡份额的平衡耗竭 | equilibrium depletion for the equilibrium shares
 index_gain <- .5                                        # 估计方法的指数修正权重 | index weight in the estimation method
 em_Fmax <- 6                                            # 估计方法的 F 上限 | F bound in the estimation method
 
-# ---- 8. 实施因子 | implementation factors ----
+# ---- 8. 实验因子 | experimental factors ----
 misreporting <- .25                                     # S2：中心 ±25%，每年乘 U(0.5, 1.5) | centre ±25%, times U(0.5, 1.5) each year
-n_segments <- 60L                                       # 重疊区 60 个决策单元 | 60 decision units in the overlap area
+n_segments <- 60L                                       # 重疊区容量分为 60 段 | 60 segments of capacity in the overlap area
 min_measure_years <- 3L                                 # 至少 3 年才能更换（IATTC C-12-11）| at least 3 years between changes
 switch_cost <- .05; switch_intercept <- -2; switch_slope <- 6   # 更换措施的 logit | logit of changing measures
 switch_strength <- .3                                   # 概率上限 | probability ceiling
