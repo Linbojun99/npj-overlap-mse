@@ -1,21 +1,21 @@
-# 13_figures.R — 正文图 1–6 与补充图 1–4（ggplot2）| Article Figs 1–6 and Supplementary Figs 1–4 (ggplot2)
+# 14_figures.R — 正文图 1–6 与补充图 1–4（ggplot2）| Article Figs 1–6 and Supplementary Figs 1–4 (ggplot2)
 #
-# 需要 01–02、07（12 个配置）、08、09、11 与 12 的结果；本脚本只读取结果，不运行模型。
-# Needs the results of steps 01–02, 07 (12 configurations), 08, 09, 11 and 12; reads results only and runs no model.
+# 需要 01–02、07（12 个配置）、08、09、11、12 与 13 的结果；本脚本只读取结果，不运行模型。
+# Needs the results of steps 01–02, 07 (12 configurations), 08, 09, 11, 12 and 13; reads results only and runs no model.
 # 版式：每个面板有完整外框与灰色标题条，图例在面板下方；分类色为深蓝、深红、赭黄、紫、绿，连续色用 ColorBrewer 色带。
 # Style: each panel has a full frame and a grey strip naming it, and one legend sits below the panels; categories
 # use navy, deep red, ochre, purple and green, and continuous scales use ColorBrewer palettes.
 # 图 1a 的 EEZ 外框为可选项：设定 EEZ_SHP 指向 Marine Regions EEZ v12（0–360 经度版）并安装 sf。
 # EEZ outlines in Fig. 1a are optional: set EEZ_SHP to the Marine Regions EEZ v12 shapefile (0–360 longitudes)
 # and install sf.
-#   EEZ_SHP=/path/to/eez_v12_0_360.shp Rscript R/13_figures.R
+#   EEZ_SHP=/path/to/eez_v12_0_360.shp Rscript R/14_figures.R
 
 source("R/00_settings.R")
 suppressPackageStartupMessages({ library(ggplot2); library(patchwork); library(ggtext); library(grid) })
 
 # ---- 0. 颜色、主题与图例 | colours, theme and legends ----
 NAVY <- "#1F5673"; RED <- "#A31515"; OCHRE <- "#C98A00"; PURPLE <- "#6B4C8A"; GREEN <- "#2E7D4F"
-STRIP <- "grey85"; BAND <- "grey95"; DARKGREY <- "#4D4D4D"
+STRIP <- "grey85"; BAND <- "grey95"
 MP_LONG <- c("MP-A WCPFC TAC", "MP-B joint TAC", "MP-C TAC with deduction", "MP-D overlap effort cap")
 MP <- c("MP-A", "MP-B", "MP-C", "MP-D")
 MP_COL <- setNames(c(NAVY, RED, OCHRE, PURPLE), MP)
@@ -53,9 +53,9 @@ legend_keys <- list(
               list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
   FigS1 = list(list(label = "MP-C", col = OCHRE, lty = 1, lwd = 2.2), list(label = "MP-D", col = PURPLE, lty = 1, lwd = 2.2),
                list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
-  Fig5 = list(list(label = "Shares updated from reported catch", col = RED, fill = RED, lty = 1, pch = 15),
-              list(label = "Fixed shares", col = "black", fill = "white", pch = 22),
-              list(label = "Fleet W", fill = DARKGREY, rect = TRUE), list(label = "Fleet OW", fill = STRIP, rect = TRUE)),
+  Fig5a = list(list(label = "Shares updated from reported catch", col = RED, fill = RED, lty = 1, pch = 15),
+               list(label = "Shares fixed, catch history reported accurately", col = "black", fill = "white", pch = 22)),
+  Fig5b = list(list(label = "Shares fixed, catch history reported with error", col = NAVY, fill = NAVY, lty = 1, pch = 17)),
   MP = key_mp)                                       # 图 4、图 6、补充图 3–4 | Figs 4 and 6, Supplementary Figs 3–4
 sym <- 0.30; gap <- 0.07; space <- 0.24              # 符号宽、符号与文字的间距、两项的间距（英寸）| symbol width and gaps (inches)
 gp <- gpar(fontsize = 7.5, fontfamily = FONT)
@@ -283,50 +283,50 @@ ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.
 write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), factor = contrast, mp, estimate, mcse), file.path(FIG, "Fig4_factor_effects_data.csv"))
 
 # ================================================================ 图 5 | Figure 5
-# MP-B，S1、S3、S4 都关：四个上报水平；实心 = 按上报渔获更新的份额（07、12），空心 = 固定份额（09）
-# MP-B with S1, S3 and S4 off: four reporting levels; filled = shares updated from reported catch (steps 07, 12),
-# open = fixed shares (step 09)
-levels5 <- read_csv(file.path(OUT, "12_unbiased_error", "levels_other_factors_off.csv"), show_col_types = FALSE) |> filter(mp == MP_LONG[2])
-fixed <- read_csv(file.path(OUT, "09_fixed_shares", "replicate_metrics.csv.gz"), show_col_types = FALSE) |> filter(S1 == 0, S3 == 0, S4 == 0) |>
-  group_by(S2) |> summarise(mean_D = mean(mean_D), relative_catch = mean(relative_catch), .groups = "drop") |>
-  mutate(level = c("under_reporting", "accurate", "over_reporting")[match(S2, c(-1, 0, 1))])
+# 上报误差与份额规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的共同 TAC）
+# × 三种份额规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
+# 空心方块 = 固定份额，渔获历史准确上报。
+# Reporting error and the rules for the shares (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
+# fleets W and OW; bottom row, joint TAC for all four fleets) × three rules × four reporting levels. Red squares =
+# shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; open
+# squares = fixed shares, catch history reported accurately.
+levels5 <- read_csv(file.path(OUT, "13_share_rules", "levels_other_factors_off.csv"), show_col_types = FALSE)
 level_names <- c(under_reporting = "Under", accurate = "Accurate", unbiased_error = "Unbiased error", over_reporting = "Over")   # x 轴顺序 | x-axis order
 level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0), guide = guide_axis(n.dodge = 2))
-p5 <- list()
-for (j in 1:2) {
-  metric5 <- c("mean_D", "relative_catch")[j]
-  d <- levels5 |> filter(metric == metric5) |> transmute(x = match(level, names(level_names)), value = 100 * mean, se = 100 * mcse) |> arrange(x)
-  f <- fixed |> transmute(x = match(level, names(level_names)), value = 100 * .data[[metric5]])
-  span <- diff(range(d$value))
-  p5[[j]] <- ggplot(d, aes(x, value)) + geom_line(colour = RED, linewidth = 0.75) +
-    geom_errorbar(aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, colour = RED, linewidth = 0.4) +
-    geom_point(colour = RED, shape = 15, size = 2.3) + geom_point(data = f, shape = 22, fill = "white", colour = "black", size = 2.1, stroke = 0.55) +
-    # 数值标在点上方，最低点标在右侧 | values above the points, the lowest to the right
-    geom_text(aes(label = sprintf("%.1f", value), hjust = ifelse(value == min(value), -0.35, 0.5), vjust = ifelse(value == min(value), 0.4, -1.1)), size = 2.65, family = FONT) +
-    level_axis +
-    scale_y_continuous(limits = c(min(d$value, f$value) - 0.25 * span, max(d$value) + 0.38 * span), expand = c(0, 0)) +
-    labs(x = "Reporting of overlap catch", y = c(paste0(SB, " (%)"), "% of final historical catch")[j], tag = c("a)", "b)")[j]) +
-    geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = c(SB, "Catch")[j]))) +
-    theme_paper
+RULE_COL <- c(updated = RED, fixed_error = NAVY, fixed_accurate = "black")
+RULE_SHAPE <- c(updated = 15, fixed_error = 17, fixed_accurate = 22)
+scopes5 <- c(A = "TAC for fleets W and OW", B = "Joint TAC for all four fleets")                   # 两排 | the two rows
+metrics5 <- c("mean_D", "relative_catch", "uncaught_quota_ratio")                                  # 三列 | the three columns
+titles5 <- c(SB, "Catch", "Uncaught part of the TAC")
+ylabs5 <- c(paste0(SB, " (%)"), "% of final historical catch", "% of the TAC")
+p5 <- list(); strips5 <- list()
+for (i in 1:2) {
+  # 横跨一排三个面板的标题条 | a strip across the three panels of a row
+  strips5[[i]] <- wrap_elements(full = grobTree(rectGrob(gp = gpar(fill = STRIP, col = "black", lwd = 1.2)),
+                                                textGrob(scopes5[[i]], gp = gpar(fontsize = 8.5, fontface = "bold", fontfamily = FONT))))
+  for (j in 1:3) {
+    d <- levels5 |> filter(scope == names(scopes5)[i], metric == metrics5[j]) |>
+      transmute(rule, x = match(level, names(level_names)), value = 100 * mean, se = 100 * mcse) |> arrange(rule, x)
+    span <- diff(range(d$value))
+    moving <- filter(d, rule != "fixed_accurate")      # 连线与 ±1.96 MCSE 只画随上报水平变化的两种规则 | lines and ±1.96 MCSE for the two rules that vary with the reporting level
+    p5[[3 * (i - 1) + j]] <- ggplot(d, aes(x, value, colour = rule, shape = rule)) +
+      geom_line(data = moving, linewidth = 0.75) +
+      geom_errorbar(data = moving, aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, linewidth = 0.4) +
+      geom_point(data = filter(d, rule == "updated"), size = 2.3) + geom_point(data = filter(d, rule == "fixed_error"), size = 2.2) +
+      geom_point(data = filter(d, rule == "fixed_accurate"), fill = "white", size = 2.1, stroke = 0.55) +
+      scale_colour_manual(values = RULE_COL) + scale_shape_manual(values = RULE_SHAPE) + level_axis +
+      scale_y_continuous(limits = c(min(d$value) - 0.12 * span, max(d$value) + 0.12 * span), expand = c(0, 0)) +
+      labs(x = if (i == 2) "Reporting of overlap catch" else NULL, y = ylabs5[j], tag = paste0(letters[3 * (i - 1) + j], ")")) +
+      geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = titles5[j]))) +
+      theme_paper
+  }
 }
-# c) W、OW 船队捕满配额的年份比例；接近整数的值不写小数 | c) years in which fleets W and OW take their full quota; near-integers without decimals
-quota <- levels5 |> filter(metric %in% c("quota_fully_caught_W", "quota_fully_caught_OW")) |>
-  transmute(level, fleet = factor(ifelse(metric == "quota_fully_caught_W", "W", "OW"), c("W", "OW")), value = 100 * mean) |>
-  mutate(x = match(level, names(level_names)) + ifelse(fleet == "W", -0.18, 0.18),
-         label = ifelse(abs(value - round(value)) < 0.05, sprintf("%.0f", value), sprintf("%.1f", value))) |> arrange(x)
-p5c <- ggplot(quota) + geom_rect(aes(xmin = x - 0.18, xmax = x + 0.18, ymin = 0, ymax = value, fill = fleet), colour = "black", linewidth = 0.3) +
-  geom_text(aes(x, value, label = label, hjust = ifelse(fleet == "W", 0.7, 0.3)), vjust = -0.5, size = 2.5, family = FONT) +
-  scale_fill_manual(values = c(W = DARKGREY, OW = STRIP)) + level_axis +
-  scale_y_continuous(breaks = seq(0, 100, 20), limits = c(0, 115), expand = c(0, 0)) +
-  labs(x = "Reporting of overlap catch", y = "% of years 11–20", tag = "c)") +
-  geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = "Quota fully caught"))) +
-  theme_paper
-fig5 <- (p5[[1]] | p5[[2]] | p5c) / legends$Fig5 + plot_layout(heights = c(1, 0.07))
-ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 3.6, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 3.6, device = cairo_pdf, bg = "white")
-fig5_data <- levels5 |> filter(metric %in% c("mean_D", "relative_catch", "quota_fully_caught_W", "quota_fully_caught_OW")) |>
-  transmute(level, shares = "updated", metric, percent = 100 * mean) |>
-  bind_rows(fixed |> pivot_longer(c(mean_D, relative_catch), names_to = "metric") |> transmute(level, shares = "fixed", metric, percent = 100 * value))
+# 图例分两行 | the legend takes two rows
+fig5 <- strips5[[1]] / (p5[[1]] | p5[[2]] | p5[[3]]) / strips5[[2]] / (p5[[4]] | p5[[5]] | p5[[6]]) / legends$Fig5a / legends$Fig5b +
+  plot_layout(heights = c(0.085, 1, 0.085, 1, 0.07, 0.07))
+ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 6.4, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 6.4, device = cairo_pdf, bg = "white")
+fig5_data <- levels5 |> transmute(scope = scopes5[scope], rule, level, metric, percent = 100 * mean, mcse = 100 * mcse)
 write_csv(fig5_data, file.path(FIG, "Fig5_reporting_data.csv"))
 
 # ================================================================ 图 6 | Figure 6
@@ -449,4 +449,4 @@ for (j in 1:2) {
 figS4 <- (pS4[[1]] | pS4[[2]]) / legends$MP + plot_layout(heights = c(1, 0.09))
 ggsave(file.path(FIG, "FigS4_movement_information.png"), figS4, width = 7.2, height = 2.9, dpi = 450, device = ragg::agg_png, bg = "white")
 ggsave(file.path(FIG, "FigS4_movement_information.pdf"), figS4, width = 7.2, height = 2.9, device = cairo_pdf, bg = "white")
-cat("13 done:", FIG, "\n")
+cat("14 done:", FIG, "\n")

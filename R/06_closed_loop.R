@@ -4,9 +4,9 @@
 #
 # 单独运行时：参考情景 C05（S1–S4 全关），四个候选 MP，逐年打印第 1 个重复。
 # Run on its own: reference scenario C05 (S1–S4 off), four candidate MPs, replicate 1 printed year by year.
-# 07 会把 RUN_CELLS 设为全部 24 个情景再 source 本文件；09 与 12 也用本文件，只打开 FIXED_SHARES 或 UNBIASED_ERROR。
-# Step 07 sets RUN_CELLS to all 24 scenarios and sources this file; steps 09 and 12 also use it, switching on
-# FIXED_SHARES or UNBIASED_ERROR only.
+# 07 会把 RUN_CELLS 设为全部 24 个情景再 source 本文件；09、12 与 13 也用本文件，只改下面第 0 节的开关。
+# Step 07 sets RUN_CELLS to all 24 scenarios and sources this file; steps 09, 12 and 13 also use it and change
+# only the switches of section 0 below.
 #
 # 管理者只看到观测与估计，从不读取真实种群 | the manager sees observations and estimates only, never the true population
 
@@ -17,6 +17,9 @@ if (!exists("RUN_CELLS"))    RUN_CELLS <- "C05"          # 情景 | scenarios
 if (!exists("RUN_MPS"))      RUN_MPS <- mps              # 候选 MP | candidate MPs
 if (!exists("FIXED_SHARES")) FIXED_SHARES <- FALSE       # TRUE = MP-B 固定上报份额（补充实验，见 09）| fixed shares under MP-B (step 09)
 if (!exists("UNBIASED_ERROR")) UNBIASED_ERROR <- FALSE   # TRUE = 重疊区上报渔获的无偏误差（补充实验，见 12）| unbiased reporting error (step 12)
+# 份额规则的补充实验（见 13）| the supplementary experiment on the rules for the shares (step 13)
+if (!exists("HISTORY_ERROR")) HISTORY_ERROR <- FALSE     # TRUE = 固定份额所用的历史最后 3 年渔获带上报误差 | the catch history of the fixed shares carries the reporting error
+if (!exists("SHARES_W_OW"))  SHARES_W_OW <- "equilibrium"   # MP-A 中 W、OW 的份额：平衡份额（论文的 MP-A）、"fixed" 或 "updated" | shares of fleets W and OW under MP-A: equilibrium (MP-A of the Article), "fixed" or "updated"
 VERBOSE <- length(RUN_CELLS) == 1 && N_REP <= 5          # 小运行才逐年打印 | print years only for small runs
 
 # HCR 控制点 | HCR control points
@@ -49,7 +52,18 @@ for (cell_id in RUN_CELLS) {
       targets <- setNames(rep(Inf, 4), fleets)                       # Inf = 不受配额约束 | Inf = no quota
       enso <- 0; n_changes <- 0L; deduction <- 0
       p_WI <- 0; p_IW <- 0
-      if (FIXED_SHARES) fixed_shares <- colSums(i0$catch_history) / sum(i0$catch_history)
+      # 固定份额（09、13）：历史最后 3 年上报渔获的份额。HISTORY_ERROR 时，这 3 年 OW、OI 的渔获先乘 (1 + b)，
+      # 每年一个 b，算式与第 10 节相同，u 取这 3 年的随机数（模型其他部分不使用它们）。
+      # Fixed shares (steps 09 and 13): shares of the catch reported over the last 3 historical years. With
+      # HISTORY_ERROR the catch of fleets OW and OI in those years is first multiplied by (1 + b), one b per year,
+      # with the formula of section 10 and the draws u of those years, which no other part of the model uses.
+      history_catch <- i0$catch_history
+      if (HISTORY_ERROR) {
+        u_history <- d$reporting_u[(n_hist - cycle + 1):n_hist]
+        b_history <- if (UNBIASED_ERROR) abs(misreporting) * (.5 + (3 * u_history - 2)) else bias_centre * (.5 + u_history)
+        history_catch[, c("OW", "OI")] <- history_catch[, c("OW", "OI")] * (1 + b_history)
+      }
+      fixed_shares <- colSums(history_catch) / sum(history_catch)
       yv <- list()                                                   # 逐年记录 | annual record
       for (y in seq_len(n_proj)) {
         k <- n_hist + y; q <- q_end * effort_creep^y
@@ -89,6 +103,13 @@ for (cell_id in RUN_CELLS) {
           } else {
             # MP-A、C、D：TAC 只给 W 和 OW，按固定参考份额 | TAC for W and OW only, by fixed reference shares
             targets[c("W", "OW")] <- tac * share_ref[c("W", "OW")] / managed_share
+            if (mp_i == 1 && SHARES_W_OW != "equilibrium") {
+              # 补充实验（13）：W、OW 的份额改用固定份额，或最近 3 年上报渔获的份额；两者之和归一
+              # step 13: the shares of fleets W and OW are the fixed shares, or the shares of the catch reported
+              # over the last 3 years; the two shares are scaled to sum to one
+              s_w_ow <- if (SHARES_W_OW == "updated") colSums(recent_catch)[c("W", "OW")] else fixed_shares[c("W", "OW")]
+              targets[c("W", "OW")] <- tac * s_w_ow / sum(s_w_ow)
+            }
             if (mp_i == 3) {
               # MP-C：OI+E 上报渔获超出假设水平的部分，从 W、OW 配额中扣除 | deduct OI+E catch above the assumed level
               external <- mean(rowSums(recent_catch[, c("OI", "E"), drop = FALSE]))

@@ -7,6 +7,8 @@
 # MP-B re-divides the joint TAC every 3 years by the last 3 years' reported shares. Here the shares are frozen at
 # their values at the start of the projection (last 3 historical years); everything else is unchanged.
 # Needs step 07 for CONFIG=reference first.
+# 这里算份额的 3 年渔获历史准确上报；13 把上报误差放进这段渔获历史。
+# The catch history of these 3 years is reported accurately here; step 13 places the reporting error in it.
 #   N_REP=300 Rscript R/09_fixed_shares.R      # 约 5 分钟 | about 5 min
 
 if (!exists("N_REP")) N_REP <- as.integer(Sys.getenv("N_REP", "300"))
@@ -17,6 +19,7 @@ RUN_CELLS <- design$case_id                       # 全部 24 个情景 | all 24
 RUN_MPS <- "MP-B joint TAC"                       # 只跑 MP-B | MP-B only
 FIXED_SHARES <- TRUE                              # 06 中 MP-B 的分配改用固定份额 | step 06 uses the fixed shares for MP-B
 UNBIASED_ERROR <- FALSE                           # 上报误差与主实验相同 | reporting error as in the main experiment
+HISTORY_ERROR <- FALSE                            # 算份额的渔获历史准确上报 | the catch history behind the shares is reported accurately
 
 # ---- 1. 运行 03–06 | run steps 03–06 ----
 source("R/03_parameters.R"); source("R/04_initialise.R"); source("R/05_history.R")

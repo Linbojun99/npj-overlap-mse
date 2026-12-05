@@ -109,7 +109,7 @@ write.csv(table11, file.path(dest, "supplementary_table_11.csv"), row.names = FA
 cat("\n== Supplementary Table 11: unbiased reporting error ==\n")
 print(as.data.frame(table11), right = FALSE)
 
-# ---- 6. 图 5 的数值：MP-B，S1、S3、S4 都关 | values of Fig. 5: MP-B with S1, S3 and S4 off ----
+# ---- 6. 图 5d–f 的数值：MP-B，S1、S3、S4 都关 | values of Fig. 5d–f: MP-B with S1, S3 and S4 off ----
 cat("\n== MP-B with S1, S3 and S4 off (percent) ==\n")
 print(as.data.frame(levels_off |> filter(mp == "MP-B joint TAC") |> mutate(value = round(100 * mean, 2)) |>
   select(level, metric, value) |> pivot_wider(names_from = metric, values_from = value)))
