@@ -53,9 +53,9 @@ legend_keys <- list(
               list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
   FigS1 = list(list(label = "MP-C", col = OCHRE, lty = 1, lwd = 2.2), list(label = "MP-D", col = PURPLE, lty = 1, lwd = 2.2),
                list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
-  Fig5a = list(list(label = "Shares updated from reported catch", col = RED, fill = RED, lty = 1, pch = 15),
-               list(label = "Shares fixed, catch history reported accurately", col = "black", fill = "white", pch = 22)),
-  Fig5b = list(list(label = "Shares fixed, catch history reported with error", col = NAVY, fill = NAVY, lty = 1, pch = 17)),
+  Fig5 = list(list(label = "Fixed shares, catch history reported accurately", col = "black", fill = "white", lty = 1, pch = 22),
+              list(label = "Fixed shares, catch history reported with error", col = NAVY, fill = NAVY, lty = 1, pch = 17),
+              list(label = "Updated shares", col = RED, fill = RED, lty = 1, pch = 15)),
   MP = key_mp)                                       # 图 4、图 6、补充图 3–4 | Figs 4 and 6, Supplementary Figs 3–4
 sym <- 0.30; gap <- 0.07; space <- 0.24              # 符号宽、符号与文字的间距、两项的间距（英寸）| symbol width and gaps (inches)
 gp <- gpar(fontsize = 7.5, fontfamily = FONT)
@@ -285,11 +285,12 @@ write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), fa
 # ================================================================ 图 5 | Figure 5
 # 上报误差与份额规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的共同 TAC）
 # × 三种份额规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
-# 空心方块 = 固定份额，渔获历史准确上报。
+# 空心方块 = 固定份额，渔获历史准确上报。三种规则画法相同：连线、±1.96 MCSE 与符号。
 # Reporting error and the rules for the shares (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
 # fleets W and OW; bottom row, joint TAC for all four fleets) × three rules × four reporting levels. Red squares =
 # shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; open
-# squares = fixed shares, catch history reported accurately.
+# squares = fixed shares, catch history reported accurately. The three rules are drawn alike, with a line,
+# ±1.96 MCSE and symbols.
 levels5 <- read_csv(file.path(OUT, "13_share_rules", "levels_other_factors_off.csv"), show_col_types = FALSE)
 level_names <- c(under_reporting = "Under", accurate = "Accurate", unbiased_error = "Unbiased error", over_reporting = "Over")   # x 轴顺序 | x-axis order
 level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0), guide = guide_axis(n.dodge = 2))
@@ -308,10 +309,11 @@ for (i in 1:2) {
     d <- levels5 |> filter(scope == names(scopes5)[i], metric == metrics5[j]) |>
       transmute(rule, x = match(level, names(level_names)), value = 100 * mean, se = 100 * mcse) |> arrange(rule, x)
     span <- diff(range(d$value))
-    moving <- filter(d, rule != "fixed_accurate")      # 连线与 ±1.96 MCSE 只画随上报水平变化的两种规则 | lines and ±1.96 MCSE for the two rules that vary with the reporting level
+    # 渔获历史准确上报的固定份额不随上报水平变化，是一条水平线 | fixed shares from an accurately reported catch history
+    # do not change with the reporting level and give a level line
     p5[[3 * (i - 1) + j]] <- ggplot(d, aes(x, value, colour = rule, shape = rule)) +
-      geom_line(data = moving, linewidth = 0.75) +
-      geom_errorbar(data = moving, aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, linewidth = 0.4) +
+      geom_line(linewidth = 0.75) +
+      geom_errorbar(aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, linewidth = 0.4) +
       geom_point(data = filter(d, rule == "updated"), size = 2.3) + geom_point(data = filter(d, rule == "fixed_error"), size = 2.2) +
       geom_point(data = filter(d, rule == "fixed_accurate"), fill = "white", size = 2.1, stroke = 0.55) +
       scale_colour_manual(values = RULE_COL) + scale_shape_manual(values = RULE_SHAPE) + level_axis +
@@ -321,11 +323,10 @@ for (i in 1:2) {
       theme_paper
   }
 }
-# 图例分两行 | the legend takes two rows
-fig5 <- strips5[[1]] / (p5[[1]] | p5[[2]] | p5[[3]]) / strips5[[2]] / (p5[[4]] | p5[[5]] | p5[[6]]) / legends$Fig5a / legends$Fig5b +
-  plot_layout(heights = c(0.085, 1, 0.085, 1, 0.07, 0.07))
-ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 6.4, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 6.4, device = cairo_pdf, bg = "white")
+fig5 <- strips5[[1]] / (p5[[1]] | p5[[2]] | p5[[3]]) / strips5[[2]] / (p5[[4]] | p5[[5]] | p5[[6]]) / legends$Fig5 +
+  plot_layout(heights = c(0.085, 1, 0.085, 1, 0.07))
+ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 6.2, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 6.2, device = cairo_pdf, bg = "white")
 fig5_data <- levels5 |> transmute(scope = scopes5[scope], rule, level, metric, percent = 100 * mean, mcse = 100 * mcse)
 write_csv(fig5_data, file.path(FIG, "Fig5_reporting_data.csv"))
 
