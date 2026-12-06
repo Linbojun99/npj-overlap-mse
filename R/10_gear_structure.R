@@ -93,7 +93,7 @@ q_initial <- q_end / effort_creep^(n_hist - 1)       # 历史第 1 年 | first h
 N_start <- fit$o$state                               # 历史第 1 年的种群 | population at the start of the history
 tr_alloc <- unname(fit$o$catch_gear[5] / fit$o$catch["W"])   # W 母配额中 TR 的固定比例 | fixed TR fraction of the parent W quota
 realised_share <- unname(fit$share)
-# 平衡份额：平衡耗竭 0.56（同 04）| equilibrium shares: equilibrium depletion 0.56 (as in 04)
+# 平衡渔获的份额：平衡耗竭 0.56（同 04）| shares of equilibrium catch: equilibrium depletion 0.56 (as in 04)
 scale_gear <- uniroot(function(sx) { F4 <- q_end * effort_end * sx; sum(gear_equilibrium(c(F4, F4[1] * tr_ratio))$SB) / SB0 - illustrative_target },
                       c(.001, 3), tol = 1e-10)$root
 F4 <- q_end * effort_end * scale_gear; eq_gear <- gear_equilibrium(c(F4, F4[1] * tr_ratio))
@@ -594,11 +594,11 @@ print(metrics |> filter(case_id == "C05") |> group_by(mp) |>
         summarise(TR_catch = mean(mean_TR_catch), TR_weight_fraction = mean(TR_weight_fraction),
                   TR_quota_fully_caught = mean(quota_fully_caught_TR), TR_F_at_bound = mean(TR_F_bound_frequency),
                   .groups = "drop"), width = Inf)
-# 6c. 综合情景 C23（S1 开、S2 = +1、S3 开）相对 C05 的配对效应 | paired effect of the combined scenario C23 (S1 on, S2 = +1, S3 on) vs C05
+# 6c. 三个重叠区过程同时开启的情景 C23（S1 开、S2 = +1、S3 开）相对 C05 的配对效应 | paired effect of the three overlap-area processes together, C23 (S1 on, S2 = +1, S3 on), vs C05
 paired <- inner_join(metrics |> filter(case_id == "C05") |> select(mp, rep, D_C05 = mean_D, catch_C05 = relative_catch),
                      metrics |> filter(case_id == "C23") |> select(mp, rep, D_C23 = mean_D, catch_C23 = relative_catch),
                      by = c("mp", "rep"))
-cat("\ncombined scenario C23 vs C05 (paired within replicate, then averaged):\n")
+cat("\nthe three overlap-area processes together (C23) vs C05 (paired within replicate, then averaged):\n")
 print(paired |> group_by(mp) |>
         summarise(n = n(), depletion_C05 = mean(D_C05), depletion_C23 = mean(D_C23), effect_depletion = mean(D_C23 - D_C05),
                   rel_catch_C05 = mean(catch_C05), rel_catch_C23 = mean(catch_C23), effect_rel_catch = mean(catch_C23 - catch_C05),

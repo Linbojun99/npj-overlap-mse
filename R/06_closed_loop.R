@@ -2,8 +2,8 @@
 # 06_closed_loop.R — 20-year closed-loop projection: HCR → allocation → implementation → population
 #                    → observation → estimation
 #
-# 单独运行时：参考情景 C05（S1–S4 全关），四个候选 MP，逐年打印第 1 个重复。
-# Run on its own: reference scenario C05 (S1–S4 off), four candidate MPs, replicate 1 printed year by year.
+# 单独运行时：情景 C05（S1–S4 全关），四个候选 MP，逐年打印第 1 个重复。
+# Run on its own: scenario C05 (all factors off), four candidate MPs, replicate 1 printed year by year.
 # 07 会把 RUN_CELLS 设为全部 24 个情景再 source 本文件；09、12 与 13 也用本文件，只改下面第 0 节的开关。
 # Step 07 sets RUN_CELLS to all 24 scenarios and sources this file; steps 09, 12 and 13 also use it and change
 # only the switches of section 0 below.
@@ -19,7 +19,7 @@ if (!exists("FIXED_SHARES")) FIXED_SHARES <- FALSE       # TRUE = MP-B 的固定
 if (!exists("RANDOM_ERROR")) RANDOM_ERROR <- FALSE   # TRUE = 重疊区上报渔获的随机误差，均值为零（补充实验，见 12）| random reporting error with a mean of zero (step 12)
 # 分配规则的补充实验（见 13）| the supplementary experiment on the allocation rules (step 13)
 if (!exists("HISTORY_ERROR")) HISTORY_ERROR <- FALSE     # TRUE = 固定份额所用的历史最后 3 年渔获带上报误差 | the catch history of the fixed shares carries the reporting error
-if (!exists("SHARES_W_OW"))  SHARES_W_OW <- "equilibrium"   # MP-A 中 W、OW 的份额：平衡份额（论文的 MP-A）、"fixed" 或 "updated" | shares of fleets W and OW under MP-A: equilibrium (MP-A of the Article), "fixed" or "updated"
+if (!exists("SHARES_W_OW"))  SHARES_W_OW <- "equilibrium"   # MP-A 中 W、OW 的份额：平衡渔获的份额（论文的 MP-A）、"fixed" 或 "updated" | shares of fleets W and OW under MP-A: equilibrium (MP-A of the Article), "fixed" or "updated"
 VERBOSE <- length(RUN_CELLS) == 1 && N_REP <= 5          # 小运行才逐年打印 | print years only for small runs
 
 # HCR 控制点 | HCR control points
@@ -74,9 +74,9 @@ for (cell_id in RUN_CELLS) {
                       OI = sum(seg_capacity[seg_measure == "I"]), E = external_capacity)
         cap <- if (mp_i == 4) overlap_effort_cap else Inf             # MP-D 重疊区努力量上限 | MP-D cap
         ch_WI <- 0L; ch_IW <- 0L
-        decision_year <- (y - 1) %% cycle == 0                       # 第 1、4、7…19 年决策 | decisions in years 1, 4, …, 19
+        decision_year <- (y - 1) %% cycle == 0                       # 第 1、4、7…19 年设定 TAC | the TAC is set in years 1, 4, …, 19
         if (decision_year) {
-          # ---- 3. HCR：相对资源状态 → 渔获系数 → 基线渔获 × 系数 | HCR: relative stock status → catch scalar → baseline catch × scalar ----
+          # ---- 3. HCR：相对资源状态 → 系数 → 基线渔获 × 系数 | HCR: relative stock status → scalar → baseline catch × scalar ----
           decision_D <- mean(recent_D)                               # 最近 3 年估计耗竭 | last 3 estimated depletions
           rs <- decision_D / i0$state_reference                      # 相对 2017–2019 | relative to 2017–2019
           zz <- pmin(1, pmax(0, (rs - x1) / (x2 - x1)))
@@ -92,7 +92,7 @@ for (cell_id in RUN_CELLS) {
           # ---- 5. 四个 MP 的配额分配 | allocation under the four MPs ----
           targets <- setNames(rep(Inf, 4), fleets); deduction <- 0
           if (mp_i == 2) {
-            # MP-B：共同 TAC 覆盖四支船队，按最近 3 年上报渔获的份额分配 | joint TAC over all fleets, by the shares of the catch reported over the last 3 years
+            # MP-B：一个 TAC 覆盖四支船队，按最近 3 年上报渔获的份额分配 | one TAC for all four fleets, by the shares of the catch reported over the last 3 years
             if (FIXED_SHARES) {
               targets <- tac / sum(share_ref[c("W", "OW")]) * fixed_shares
             } else {
@@ -101,7 +101,7 @@ for (cell_id in RUN_CELLS) {
               targets <- tac / managed_share * obs_sh
             }
           } else {
-            # MP-A、C、D：TAC 只给 W 和 OW，按平衡份额 | TAC for W and OW only, by the equilibrium shares
+            # MP-A、C、D：TAC 只给 W 和 OW，按平衡渔获的份额 | TAC for W and OW only, by the shares of equilibrium catch
             targets[c("W", "OW")] <- tac * share_ref[c("W", "OW")] / managed_share
             if (mp_i == 1 && SHARES_W_OW != "equilibrium") {
               # 补充实验（13）：W、OW 的份额改用固定份额，或最近 3 年上报渔获的份额；两者之和归一

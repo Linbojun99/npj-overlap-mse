@@ -21,7 +21,7 @@ CONFIG <- "reference"
 RUN_CELLS <- NULL
 source("R/00_settings.R")
 RUN_CELLS <- design$case_id[design$S2 == 0]           # 准确上报的 8 个情景 C05–C08、C17–C20 | the 8 accurate-reporting scenarios
-RUN_MPS <- c("MP-A WCPFC TAC", "MP-B joint TAC", "MP-C TAC with deduction", "MP-D overlap effort cap")
+RUN_MPS <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 FIXED_SHARES <- FALSE                                 # MP-B 用按上报渔获更新的份额 | MP-B uses shares updated from reported catch
 RANDOM_ERROR <- TRUE                                # 06 把这 8 个情景的上报渔获乘 (1 + b) | step 06 multiplies their reported overlap catch by (1 + b)
 
@@ -111,6 +111,6 @@ print(as.data.frame(table11), right = FALSE)
 
 # ---- 6. 图 5d–f 的数值：MP-B，S1、S3、S4 都关 | values of Fig. 5d–f: MP-B with S1, S3 and S4 off ----
 cat("\n== MP-B with S1, S3 and S4 off (percent) ==\n")
-print(as.data.frame(levels_off |> filter(mp == "MP-B joint TAC") |> mutate(value = round(100 * mean, 2)) |>
+print(as.data.frame(levels_off |> filter(mp == "MP-B TAC for all four fleets") |> mutate(value = round(100 * mean, 2)) |>
   select(level, metric, value) |> pivot_wider(names_from = metric, values_from = value)))
 cat("12 done:", dest, "\n")

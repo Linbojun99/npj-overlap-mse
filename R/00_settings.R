@@ -50,7 +50,7 @@ cfg <- CONFIGS[CONFIGS$config_id == CONFIG, ]
 # S3 time-varying movement (0/1); S4 catch outside the MP, as growth of fleet-E capacity (0/1)
 design <- expand.grid(S4 = 0:1, S3 = 0:1, S2 = -1:1, S1 = 0:1)
 design <- data.frame(case_id = sprintf("C%02d", 1:24), S1 = design$S1, S2 = design$S2, S3 = design$S3, S4 = design$S4)
-# C05 = 参考情景（S1–S4 全关）；C23 = 合并情景（S1 开、多报、S3 开）
-# C05 = reference scenario (S1–S4 off); C23 = combined scenario (S1 on, over-reporting, S3 on)
+# C05 = 全部因子关闭的情景（S1–S4 全关）；C23 = 三个重叠区过程同时开启的情景（S1 开、多报、S3 开）
+# C05 = the scenario with all factors off (S1–S4 off); C23 = the three overlap-area processes together (S1 on, over-reporting, S3 on)
 
 cat("00 settings: CONFIG =", CONFIG, "| N_REP =", N_REP, "| seed =", SEED, "\n")

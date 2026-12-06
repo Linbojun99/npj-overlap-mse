@@ -5,7 +5,7 @@
 # 09 的固定份额由准确上报的渔获算出。这里把上报误差放进算份额所用的渔获历史（历史最后 3 年），并在两种 TAC 范围下
 # 比较三种分配规则：
 #   范围 A  TAC 适用于 W、OW 船队（MP-A 的范围），份额为这两支船队的份额
-#   范围 B  四支船队的共同 TAC（MP-B），份额为 W、重疊区两支船队合计、E 的份额，重疊区配额按容量分给 OW、OI
+#   范围 B  四支船队的 TAC（MP-B），份额为 W、重疊区两支船队合计、E 的份额，重疊区配额按容量分给 OW、OI
 #   规则 fixed_accurate  份额固定为历史最后 3 年上报渔获的份额，这 3 年准确上报
 #   规则 fixed_error     同样 3 年，但 OW、OI 的渔获乘 (1 + b)；b 按本情景的上报水平，u 取这 3 年的随机数
 #   规则 updated         每次决策按前 3 年上报渔获重新计算份额
@@ -16,7 +16,7 @@
 # the catch history from which the shares are calculated (the last 3 historical years), and three allocation
 # rules are compared under two scopes of the TAC:
 #   scope A  TAC for fleets W and OW (the scope of MP-A), with the shares of these two fleets
-#   scope B  joint TAC for all four fleets (MP-B), with the shares of fleet W, the two overlap fleets together and
+#   scope B  TAC for all four fleets (MP-B), with the shares of fleet W, the two overlap fleets together and
 #            fleet E, and the allocation of the overlap fleets divided between fleets OW and OI by capacity
 #   rule fixed_accurate  shares fixed at the shares of the catch reported over the last 3 historical years,
 #                        which are reported accurately
@@ -62,7 +62,7 @@ shares <- bind_rows(share_rows)
 share_summary <- shares |> group_by(level) |>
   summarise(W = mean(W), overlap = mean(overlap), E = mean(E), OW_min = min(OW_of_W_and_OW), OW_max = max(OW_of_W_and_OW),
             OW_of_W_and_OW = mean(OW_of_W_and_OW), mean_error = mean(mean_error), .groups = "drop")
-# MP-A 的平衡份额中 OW 的份额，供对照 | the share of fleet OW in the equilibrium shares of MP-A, for comparison
+# MP-A 的平衡渔获份额中 OW 的份额，供对照 | the share of fleet OW in the shares of equilibrium catch of MP-A, for comparison
 share_summary$OW_equilibrium <- share_ref[["OW"]] / (share_ref[["W"]] + share_ref[["OW"]])
 write.csv(share_summary, file.path(dest, "shares_of_the_catch_history.csv"), row.names = FALSE)
 cat("\n== shares of the catch history (proportions) ==\n"); print(as.data.frame(share_summary), digits = 4)
@@ -91,7 +91,7 @@ for (run_i in seq_len(nrow(runs))) {
     SHARES_W_OW <- if (run_rule == "updated") "updated" else "fixed"
     FIXED_SHARES <- FALSE
   } else {
-    RUN_MPS <- "MP-B joint TAC"                                          # 共同 TAC | joint TAC
+    RUN_MPS <- "MP-B TAC for all four fleets"                                          # 四支船队的 TAC | TAC for all four fleets
     SHARES_W_OW <- "equilibrium"
     FIXED_SHARES <- TRUE                                                 # 两种固定规则 | both fixed rules
   }
@@ -115,8 +115,8 @@ cat("SB/SB_F=0 below the limit reference point in any year of the evaluation per
 # copied to fixed_error for the pairing.
 outcomes <- c("mean_D", "relative_catch", "uncaught_quota_ratio", "quota_fully_caught_W", "quota_fully_caught_OW")
 columns <- c("scope", "rule", "level", "rep", "S1", "S3", "S4", outcomes)
-main <- read.csv(gzfile(file.path(OUT, "07_reference", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B joint TAC", rep <= N_REP)
-random_error <- read.csv(gzfile(file.path(OUT, "12_random_error", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B joint TAC", rep <= N_REP)
+main <- read.csv(gzfile(file.path(OUT, "07_reference", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B TAC for all four fleets", rep <= N_REP)
+random_error <- read.csv(gzfile(file.path(OUT, "12_random_error", "replicate_metrics.csv.gz"))) |> filter(mp == "MP-B TAC for all four fleets", rep <= N_REP)
 fixed <- read.csv(gzfile(file.path(OUT, "09_fixed_shares", "replicate_metrics.csv.gz"))) |> filter(rep <= N_REP)
 stopifnot(max(main$rep) == N_REP, max(random_error$rep) == N_REP, max(fixed$rep) == N_REP)
 main$scope <- "B"; main$rule <- "updated"; main$level <- level_names[match(main$S2, c(-1, 0, 1))]
@@ -190,7 +190,7 @@ table13 <- effects |> filter(metric %in% names(rows13)) |>
          small = paste0(ifelse(value > 0, "+", "-"), formatC(signif(abs(value), 2), digits = 2, format = "fg", flag = "#"), " ± ",
                         formatC(signif(se, 2), digits = 2, format = "fg", flag = "#")),
          cell = ifelse(abs(value) >= 0.005, large, ifelse(abs(value) < 1e-12, "0", small)),
-         scope = c(A = "Fleets W and OW", B = "Joint TAC for all four fleets")[scope],
+         scope = factor(c(A = "Fleets W and OW", B = "All four fleets")[scope], c("Fleets W and OW", "All four fleets")),   # 行序同补充表 13 | row order as in Supplementary Table 13
          reporting = factor(c(under_reporting = "Under-reporting", over_reporting = "Over-reporting", random_error = "Random error")[level],
                             c("Under-reporting", "Over-reporting", "Random error")),
          outcome = factor(rows13[metric], rows13)) |>

@@ -16,7 +16,7 @@ suppressPackageStartupMessages({ library(ggplot2); library(patchwork); library(g
 # ---- 0. 颜色、主题与图例 | colours, theme and legends ----
 NAVY <- "#1F5673"; RED <- "#A31515"; OCHRE <- "#C98A00"; PURPLE <- "#6B4C8A"; GREEN <- "#2E7D4F"
 STRIP <- "grey85"; BAND <- "grey95"
-MP_LONG <- c("MP-A WCPFC TAC", "MP-B joint TAC", "MP-C TAC with deduction", "MP-D overlap effort cap")
+MP_LONG <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 MP <- c("MP-A", "MP-B", "MP-C", "MP-D")
 MP_COL <- setNames(c(NAVY, RED, OCHRE, PURPLE), MP)
 MP_SHAPE <- setNames(c(16, 15, 17, 18), MP)        # 圆、方、三角、菱形 | circle, square, triangle, diamond
@@ -47,8 +47,8 @@ legend_keys <- list(
   Fig1 = list(list(label = "WCPFC", col = NAVY, lty = 1), list(label = "IATTC", col = RED, lty = 2),
               list(label = "Hooks", fill = PURPLE, rect = TRUE), list(label = "Albacore weight", fill = OCHRE, rect = TRUE),
               list(label = "Albacore number", fill = GREEN, rect = TRUE)),
-  Fig2 = list(list(label = "Catch scalar", col = NAVY, lty = 1), list(label = "Control points of CMM 2025-01", col = "grey20", pch = 16),
-              list(label = "Target reference point", col = "black", lty = 2, lwd = 1.1), list(label = "Experimental factor", fill = "white", rect = TRUE)),
+  Fig2 = list(list(label = "HCR scalar", col = NAVY, lty = 1), list(label = "Control points of CMM 2025-01", col = "grey20", pch = 16),
+              list(label = "Target reference point", col = "black", lty = 2, lwd = 1.1), list(label = "Implementation factor", fill = "white", rect = TRUE)),
   Fig3 = list(list(label = "MP-A", col = NAVY, lty = 1, lwd = 2.2), list(label = "MP-B", col = RED, lty = 1, lwd = 2.2),
               list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
   FigS1 = list(list(label = "MP-C", col = OCHRE, lty = 1, lwd = 2.2), list(label = "MP-D", col = PURPLE, lty = 1, lwd = 2.2),
@@ -176,7 +176,7 @@ cards <- rbind(data.frame(x = c(0.8, 3.9, 7.0), y = 5.5, w = 2.25, head = c("R1 
 band <- 0.42                                         # 方框顶部灰条的高度 | height of the grey band on top of each box
 arrows <- data.frame(x = c(3.5, 7.95, 6.5, 2.05), y = c(3.7, 3.2, 1.1, 1.6), xend = c(6.5, 7.95, 3.5, 2.05), yend = c(3.7, 1.6, 1.1, 3.2))
 links <- data.frame(x = c(3.05, 6.15), xend = c(3.9, 7.0), y = 5.85)          # 区域之间的鱼群移动 | movement between regions
-tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S2"))   # 实验因子 | experimental factors
+tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S2"))   # 实施因子 | implementation factors
 notes <- data.frame(x = c(5, 8.1, 5, 2.2), y = c(3.47, 2.4, 0.85, 2.4), label = c("Catch and indices", "Reported catch\nand indices", "Estimated stock status", "Removals"), hjust = c(0.5, 0, 0.5, 0))
 p2ab <- ggplot() +
   geom_rect(data = cards, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + 1), fill = "white", colour = "black", linewidth = 0.45) +
@@ -202,7 +202,7 @@ control <- data.frame(status = c(0.37, 0.94, 1.29, 1.59), scalar = c(0.20, 1.09,
 p2c <- ggplot(curve, aes(status, scalar)) + geom_vline(xintercept = 0.96, linetype = "dashed", linewidth = 0.4) +
   geom_line(colour = NAVY, linewidth = 0.85) + geom_point(data = control, colour = "grey20", size = 1.9) +
   scale_x_continuous(limits = c(0, 2), expand = c(0, 0)) + scale_y_continuous(limits = c(0, 1.45), expand = c(0, 0)) +
-  labs(x = "Relative stock status", y = "Catch scalar", tag = "c)") +
+  labs(x = "Relative stock status", y = "HCR scalar", tag = "c)") +
   geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = "Harvest control rule"))) +
   theme_paper
 fig2 <- p2ab / (plot_spacer() | p2c | plot_spacer()) / legends$Fig2 + plot_layout(heights = c(3.75, 1.5, 0.16)) &
@@ -212,8 +212,8 @@ ggsave(file.path(FIG, "Fig2_design.png"), fig2, width = 7.2, height = 6.0, dpi =
 ggsave(file.path(FIG, "Fig2_design.pdf"), fig2, width = 7.2, height = 6.0, device = cairo_pdf, bg = "white")
 
 # ================================================================ 图 3 与补充图 1 | Figure 3 and Supplementary Figure 1
-# 参考情景 C05 第 1 个重复：SB/SB_F=0 与目标参考点，W、OW 船队的渔获与配额；该情景是确定性的
-# Replicate 1 of the reference scenario C05: SB/SB_F=0 with the target reference point, and catch and quota of
+# 情景 C05（全部因子关闭）第 1 个重复：SB/SB_F=0 与目标参考点，W、OW 船队的渔获与配额；该情景是确定性的
+# Replicate 1 of scenario C05 (all factors off): SB/SB_F=0 with the target reference point, and catch and quota of
 # fleets W and OW; the scenario is deterministic
 traj <- read_csv(file.path(OUT, "07_reference", "first_replicate_trajectories.csv"), show_col_types = FALSE) |> filter(case_id == "C05")
 for (fig in c("Fig3", "FigS1")) {
@@ -250,7 +250,7 @@ for (fig in c("Fig3", "FigS1")) {
 }
 
 # ================================================================ 图 4 | Figure 4
-# 参考配置下实验因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）| effects of the experimental factors in the reference case,
+# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）| effects of the implementation factors in the reference case,
 # with the random error of step 12
 marg <- read_csv(file.path(OUT, "08_analysis", "marginal.csv"), show_col_types = FALSE) |> filter(config_id == "reference") |>
   select(mp, contrast, metric, estimate, mcse)
@@ -283,11 +283,11 @@ ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.
 write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), factor = contrast, mp, estimate, mcse), file.path(FIG, "Fig4_factor_effects_data.csv"))
 
 # ================================================================ 图 5 | Figure 5
-# 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的共同 TAC）
+# 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的 TAC）
 # × 三种分配规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
 # 空心方块 = 固定份额，渔获历史准确上报。三种规则画法相同：连线、±1.96 MCSE 与符号。
 # Reporting error and the allocation rules (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
-# fleets W and OW; bottom row, joint TAC for all four fleets) × three rules × four reporting levels. Red squares =
+# fleets W and OW; bottom row, TAC for all four fleets) × three rules × four reporting levels. Red squares =
 # shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; open
 # squares = fixed shares, catch history reported accurately. The three rules are drawn alike, with a line,
 # ±1.96 MCSE and symbols.
@@ -296,7 +296,7 @@ level_names <- c(under_reporting = "Under", accurate = "Accurate", random_error 
 level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0), guide = guide_axis(n.dodge = 2))
 RULE_COL <- c(updated = RED, fixed_error = NAVY, fixed_accurate = "black")
 RULE_SHAPE <- c(updated = 15, fixed_error = 17, fixed_accurate = 22)
-scopes5 <- c(A = "TAC for fleets W and OW", B = "Joint TAC for all four fleets")                   # 两排 | the two rows
+scopes5 <- c(A = "TAC for fleets W and OW", B = "TAC for all four fleets")                   # 两排 | the two rows
 metrics5 <- c("mean_D", "relative_catch", "uncaught_quota_ratio")                                  # 三列 | the three columns
 titles5 <- c(SB, "Catch", "Uncaught part of the TAC")
 ylabs5 <- c(paste0(SB, " (%)"), "% of final historical catch", "% of the TAC")
@@ -365,15 +365,15 @@ write_csv(ext |> filter(metric %in% c("mean_D", "relative_catch_MP_fleets", "rel
           file.path(FIG, "Fig6_external_catch_data.csv"))
 
 # ================================================================ 补充图 2 | Supplementary Figure 2
-# 参考配置的全部 24 个情景，相对同一 MP 的参考情景之差（配对，300 个重复的均值）
-# All 24 scenarios of the reference case as differences from the reference scenario of the same MP (paired, mean of 300 replicates)
+# 参考配置的全部 24 个情景，相对同一 MP 下全部因子关闭的情景之差（配对，300 个重复的均值）
+# All 24 scenarios of the reference case as differences from the scenario with all factors off under the same MP (paired, mean of 300 replicates)
 paired <- read_csv(file.path(OUT, "08_analysis", "paired.csv"), show_col_types = FALSE)
 REPORTING <- c("-1" = "under-reporting", "0" = "accurate", "1" = "over-reporting")
 scen <- paired |> filter(config_id == "reference", metric %in% c("mean_D", "relative_catch")) |>
   mutate(mp = factor(MP[match(mp, MP_LONG)], MP), estimate = 100 * estimate)
 case_order <- scen |> distinct(case_id, S1, S2, S3, S4) |> arrange(S3, S4, S2, S1) |>
   mutate(label = paste0("S1 ", ifelse(S1 == 1, "on", "off"), ", S2 ", REPORTING[as.character(S2)], ", S3 ", ifelse(S3 == 1, "on", "off"),
-                        ", S4 ", ifelse(S4 == 1, "on", "off"), ifelse(S1 == 0 & S2 == 0 & S3 == 0 & S4 == 0, " (reference scenario)", "")),
+                        ", S4 ", ifelse(S4 == 1, "on", "off")),
          row = row_number())
 scen <- scen |> inner_join(select(case_order, case_id, row, label), by = "case_id")
 pS2 <- list()
@@ -394,8 +394,8 @@ ggsave(file.path(FIG, "FigS2_all_scenarios.png"), figS2, width = 7.2, height = 6
 ggsave(file.path(FIG, "FigS2_all_scenarios.pdf"), figS2, width = 7.2, height = 6.4, device = cairo_pdf, bg = "white")
 
 # ================================================================ 补充图 3 | Supplementary Figure 3
-# 合并情景（S1 开、多报、S3 开、S4 关，C23）在 12 个配置中相对 C05 的效应；前 6 行为参考配置与生物学配置
-# The combined scenario (S1 on, over-reporting, S3 on, S4 off; C23) against C05 in the 12 configurations; the first
+# 三个重叠区过程同时开启的情景（S1 开、多报、S3 开、S4 关，C23）在 12 个配置中相对 C05 的效应；前 6 行为参考配置与生物学配置
+# The three overlap-area processes together (S1 on, over-reporting, S3 on, S4 off; C23) against C05 in the 12 configurations; the first
 # six rows are the reference case and the biological configurations
 config_rows <- c(reference = "Reference case", adult_M_0.24 = "Adult M = 0.24 per year", adult_M_0.36 = "Adult M = 0.36 per year",
                  adult_M_0.54 = "Adult M = 0.54 per year", steepness_0.65 = "Steepness h = 0.65", steepness_0.95 = "Steepness h = 0.95",

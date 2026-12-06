@@ -96,7 +96,7 @@ for (lev_T in -1:1) for (lev_E in -1:1) {         # E 变化最快 | E varies fa
             previous_tac <- tac
             lower_lim <- change_bounds[1] * previous_tac; upper_lim <- change_bounds[2] * previous_tac
             tac <- min(upper_lim, max(lower_lim, hcr_tac)); cl_lower <- hcr_tac < lower_lim; cl_upper <- hcr_tac > upper_lim
-            # 分配：MP-B 的共同 TAC 也覆盖 T；MP-C 的扣减计入 OI、E、T | MP-B's joint TAC covers T; MP-C deducts OI, E and T
+            # 分配：MP-B 的 TAC 也覆盖 T；MP-C 的扣减计入 OI、E、T | the TAC of MP-B covers T; MP-C deducts OI, E and T
             targets <- setNames(rep(Inf, 5), xfleets); deduction <- 0
             if (mp_i == 2) {
               obs_sh <- colSums(recent_catch)

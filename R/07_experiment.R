@@ -11,7 +11,7 @@ if (!exists("N_REP"))  N_REP  <- as.integer(Sys.getenv("N_REP", "20"))
 RUN_CELLS <- NULL
 source("R/00_settings.R")
 RUN_CELLS <- design$case_id                           # 全部 24 个情景 | all 24 scenarios
-RUN_MPS <- c("MP-A WCPFC TAC", "MP-B joint TAC", "MP-C TAC with deduction", "MP-D overlap effort cap")
+RUN_MPS <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 FIXED_SHARES <- FALSE; RANDOM_ERROR <- FALSE       # 主实验：两项补充实验的开关都关 | main experiment: both supplementary switches off
 
 # ---- 1. 依次运行 03–06 | run steps 03–06 in order ----

@@ -32,7 +32,7 @@ absolute <- all_metrics |>
   summarise(estimate = mean(value, na.rm = TRUE), n_rep = sum(!is.na(value)),
             mcse = sd(value, na.rm = TRUE) / sqrt(sum(!is.na(value))), .groups = "drop")
 
-# ---- 3. 相对参考情景 C05（S1–S4 全关）的配对效应（补充图 2、3，补充表 16）----
+# ---- 3. 相对情景 C05（S1–S4 全关）的配对效应（补充图 2、3，补充表 16）----
 # ---- 3. paired effects against C05 (Supplementary Figs 2 and 3, Supplementary Table 16) ----
 outcomes <- c("mean_D", "D_overlap", "relative_catch", "mae_target", "outside_W_fraction")
 paired <- list()
@@ -90,11 +90,11 @@ print(as.data.frame(marginal |> filter(config_id == "reference", metric %in% c("
   select(metric, contrast, mp, value) |> pivot_wider(names_from = mp, values_from = value) |> arrange(metric, contrast)))
 
 cat("\n== Fig. 5d–f: MP-B with S1, S3 and S4 off (C01 under-reporting, C05 accurate, C09 over-reporting), percent ==\n")
-print(as.data.frame(absolute |> filter(config_id == "reference", mp == "MP-B joint TAC", case_id %in% c("C01", "C05", "C09"),
+print(as.data.frame(absolute |> filter(config_id == "reference", mp == "MP-B TAC for all four fleets", case_id %in% c("C01", "C05", "C09"),
                                        metric %in% c("mean_D", "relative_catch", "mae_target")) |>
   mutate(value = round(100 * estimate, 2)) |> select(case_id, metric, value) |> pivot_wider(names_from = metric, values_from = value)))
 
-cat("\n== Supplementary Fig. 3, Table 16: combined scenario C23 vs C05, change in SB/SB_F=0 (percentage points) ==\n")
+cat("\n== Supplementary Fig. 3, Table 16: the three overlap-area processes together (C23) vs all factors off (C05), change in SB/SB_F=0 (percentage points) ==\n")
 print(as.data.frame(paired |> filter(case_id == "C23", metric == "mean_D") |>
   mutate(value = round(100 * estimate, 2), mp = substr(mp, 1, 4)) |> select(config_id, mp, value) |>
   pivot_wider(names_from = mp, values_from = value)))
@@ -140,7 +140,7 @@ write.csv(table15, file.path(dest, "supplementary_table_15.csv"), row.names = FA
 cat("\n== Supplementary Table 15: effects on SB/SB_F=0 (percentage points) in the 12 configurations ==\n")
 print(setNames(as.data.frame(table15), c("configuration", "MP", "S1", "S2 under", "S2 over", "S3", "S4")), right = FALSE)
 # 表注中的两项检查 | the two checks stated in the table note
-tested <- t15 |> filter((contrast %in% c("S2-", "S2+") & mp %in% c("MP-B joint TAC", "MP-C TAC with deduction")) | contrast %in% c("S3+", "S4+"))
+tested <- t15 |> filter((contrast %in% c("S2-", "S2+") & mp %in% c("MP-B TAC for all four fleets", "MP-C TAC with deduction")) | contrast %in% c("S3+", "S4+"))
 cat("largest MCSE:", round(100 * max(t15$mcse), 3), "percentage points | reporting error under MP-B and MP-C, S3 and S4:",
     sum(abs(tested$estimate) > 1.96 * tested$mcse), "of", nrow(tested), "intervals of ±1.96 MCSE exclude zero\n")
 cat("08 done:", dest, "\n")

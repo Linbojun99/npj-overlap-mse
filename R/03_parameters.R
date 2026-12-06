@@ -51,7 +51,7 @@ evaluation_years <- 11:20                               # 评估期 = 预测第 
 cycle <- 3L                                             # 管理期 3 年（CMM 2025-01）| 3-year management period
 
 # ---- 6. HCR（CMM 2025-01 附件 I）| harvest control rule (CMM 2025-01 Annex I) ----
-# 控制点（相对资源状态，渔获系数）| control points (relative stock status, catch scalar)
+# 控制点（相对资源状态，系数）| control points (relative stock status, scalar)
 hcr_points <- rbind(c(.37, .20), c(.94, 1.09), c(1.29, 1.09), c(1.59, 1.29))
 hcr_curvature <- 10                                     # 0.37–0.94 之间的指数段 | exponential section between 0.37 and 0.94
 change_bounds <- c(.95, 1.10)                           # 渔获最大变幅 −5%/+10% | maximum change in catch, −5%/+10%
@@ -64,17 +64,17 @@ diagnostic_threshold <- .42                             # 诊断阈值 | diagnos
 
 # ---- 7. 初始化与估计方法 | initialisation and estimation method ----
 start_depletion <- .45                                  # 历史末年的耗竭 | depletion at the end of the history
-illustrative_target <- .56                              # 定平衡份额的平衡耗竭 | equilibrium depletion for the equilibrium shares
+illustrative_target <- .56                              # 定平衡渔获份额的平衡耗竭 | equilibrium depletion for the shares of equilibrium catch
 index_gain <- .5                                        # 估计方法的指数修正权重 | index weight in the estimation method
 em_Fmax <- 6                                            # 估计方法的 F 上限 | F bound in the estimation method
 
-# ---- 8. 实验因子 | experimental factors ----
+# ---- 8. 实施因子 | implementation factors ----
 misreporting <- .25                                     # S2：中心 ±25%，每年乘 U(0.5, 1.5) | centre ±25%, times U(0.5, 1.5) each year
 n_segments <- 60L                                       # 重疊区容量分为 60 段 | 60 segments of capacity in the overlap area
 min_measure_years <- 3L                                 # 至少 3 年才能更换（IATTC C-12-11）| at least 3 years between changes
 switch_cost <- .05; switch_intercept <- -2; switch_slope <- 6   # 更换措施的 logit | logit of changing measures
 switch_strength <- .3                                   # 概率上限 | probability ceiling
-overlap_cap_fraction <- .9448275862068966               # MP-D 重疊区努力量上限 / 容量 | MP-D overlap effort cap / capacity
+overlap_cap_fraction <- .9448275862068966               # MP-D 重疊区努力量限制 / 容量 | MP-D overlap effort limit / capacity
 
 # ---- 9. 误差（参考配置为零）| errors (zero in the reference case) ----
 # 对数正态乘子 exp(σz − σ²/2)，均值为 1 | lognormal multipliers with mean one
@@ -85,7 +85,7 @@ if (cfg$errors == "illustrative") {
 }
 
 # ---- 10. 四个候选 MP | four candidate MPs ----
-mps <- c("MP-A WCPFC TAC", "MP-B joint TAC", "MP-C TAC with deduction", "MP-D overlap effort cap")
+mps <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 
 # ---- 11. 查看 | look ----
 print(data.frame(age, weight_t = w, maturity = round(mat, 4), M, selectivity = round(sel, 4)))
