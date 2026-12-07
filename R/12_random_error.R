@@ -89,15 +89,15 @@ levels_off <- bind_rows(off) |> pivot_longer(all_of(outcomes), names_to = "metri
 write.csv(levels_off, file.path(dest, "levels_other_factors_off.csv"), row.names = FALSE)
 
 # ---- 5. 补充表 11 | Supplementary Table 11 ----
-# 前两行是效应（均值 ± MCSE；百分点或 % 历史末年渔获），其余是 S1、S3、S4 都关时第 11–20 年的均值（%）
-# The first two rows are effects (mean ± MCSE; percentage points or % of final historical catch), the others are
+# 前两行是效应（均值 ± MCSE；百分点或历史期最后一年总渔获的 %），其余是 S1、S3、S4 都关时第 11–20 年的均值（%）
+# The first two rows are effects (mean ± MCSE; percentage points or % of the total catch in the final year of the history), the others are
 # means over years 11–20 with S1, S3 and S4 off (%).
-rows11 <- c(mean_D = "Change in SB/SB_F=0 (percentage points)", relative_catch = "Change in catch (% of final historical catch)")
+rows11 <- c(mean_D = "Change in SB/SB_F=0 (percentage points)", relative_catch = "Change in catch (% of the total catch in the final year of the history)")
 t11a <- effects |> filter(level == "random_error", metric %in% names(rows11)) |>
   mutate(value = sprintf("%+.3f", 100 * estimate), value = ifelse(as.numeric(value) == 0, "0.000", value),   # 0 不带正负号 | zero unsigned
          se = sprintf("%.3f", 100 * mcse), se = ifelse(as.numeric(se) == 0, "<0.001", se),
          outcome = rows11[metric], cell = paste(value, "±", se))
-rows11b <- c(mean_D = "SB/SB_F=0 (%)", relative_catch = "Catch (% of final historical catch)",
+rows11b <- c(mean_D = "SB/SB_F=0 (%)", relative_catch = "Catch (% of the total catch in the final year of the history)",
              quota_fully_caught_W = "Years in which fleet W takes its full quota (%)",
              quota_fully_caught_OW = "Years in which fleet OW takes its full quota (%)",
              uncaught_quota_ratio = "Uncaught part of the TAC (%)")

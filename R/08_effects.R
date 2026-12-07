@@ -84,7 +84,7 @@ for (tab in c("absolute", "paired", "marginal", "information")) {
 }
 
 # ---- 7. 正文中的数字 | numbers quoted in the Article ----
-cat("\n== marginal effects, reference case: SB/SB_F=0 (percentage points) and catch (% of final historical catch) ==\n")
+cat("\n== marginal effects, reference case: SB/SB_F=0 (percentage points) and catch (% of the total catch in the final year of the history) ==\n")
 print(as.data.frame(marginal |> filter(config_id == "reference", metric %in% c("mean_D", "relative_catch")) |>
   mutate(value = round(100 * estimate, 2), mp = substr(mp, 1, 4)) |>
   select(metric, contrast, mp, value) |> pivot_wider(names_from = mp, values_from = value) |> arrange(metric, contrast)))
@@ -115,7 +115,7 @@ table9 <- t9 |> select(-n_cells) |> pivot_wider(names_from = metric, values_from
             `Years in which fleet W takes its full quota (%)` = sprintf("%.1f", quota_fully_caught_W),
             `Years in which fleet OW takes its full quota (%)` = sprintf("%.1f", quota_fully_caught_OW),
             `Uncaught part of the TAC (%)` = sprintf("%.2f", uncaught_quota_ratio),
-            `Catch (% of final historical catch)` = sprintf("%.1f", relative_catch))
+            `Catch (% of the total catch in the final year of the history)` = sprintf("%.1f", relative_catch))
 write.csv(table9, file.path(dest, "supplementary_table_9.csv"), row.names = FALSE)
 cat("\n== Supplementary Table 9: quota use with S3 off and on, reference case (percent) ==\n")
 print(setNames(as.data.frame(table9), c("MP", "S3", "W full quota", "OW full quota", "uncaught TAC", "catch")), right = FALSE)

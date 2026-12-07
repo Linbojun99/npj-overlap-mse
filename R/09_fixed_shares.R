@@ -47,7 +47,7 @@ for (variant in c("updated", "fixed")) {
       mutate(variant = variant, factor = paste0(f, ifelse(level > 0, "+", "-")), metric = o)
   }
 }
-# 百分点或 % 历史末年渔获；小于 1e-12 的数值误差记为 0 | percentage points or % of final historical catch; |x| < 1e-12 shown as 0
+# 百分点或历史期最后一年总渔获的 %；小于 1e-12 的数值误差记为 0 | percentage points or % of the total catch in the final year of the history; |x| < 1e-12 shown as 0
 effects <- bind_rows(effects) |> mutate(value = ifelse(abs(estimate) < 1e-12, 0, signif(100 * estimate, 3)))
 write.csv(effects, file.path(dest, "effects_updated_vs_fixed.csv"), row.names = FALSE)
 print(as.data.frame(effects |> select(factor, metric, variant, value) |> pivot_wider(names_from = variant, values_from = value)))

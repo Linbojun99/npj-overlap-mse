@@ -29,7 +29,7 @@ theme_paper <- theme_bw(base_size = 8, base_family = FONT) +
         strip.background = element_rect(fill = STRIP, colour = "black", linewidth = 0.6),
         strip.text = element_markdown(face = "bold", size = 8.5, margin = margin(3.5, 2, 3.5, 2)),
         axis.text = element_text(colour = "black", size = 7.5),
-        axis.title.x = element_markdown(size = 8.5), axis.title.y = element_markdown(size = 8.5),
+        axis.title.x = element_markdown(size = 8.5, lineheight = 1.15), axis.title.y = element_markdown(size = 8.5, lineheight = 1.15),   # 两行标题的行距 | leading of two-line titles
         axis.ticks = element_line(colour = "black", linewidth = 0.4),
         legend.position = "none",
         plot.tag = element_text(face = "bold", size = 10),
@@ -53,7 +53,7 @@ legend_keys <- list(
               list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
   FigS1 = list(list(label = "MP-C", col = OCHRE, lty = 1, lwd = 2.2), list(label = "MP-D", col = PURPLE, lty = 1, lwd = 2.2),
                list(label = "Target reference point", col = "black", lty = 3, lwd = 1.5), list(label = "Quota", col = "black", lty = 2, lwd = 1.3)),
-  Fig5 = list(list(label = "Fixed shares, catch history reported accurately", col = "black", fill = "white", lty = 1, pch = 22),
+  Fig5 = list(list(label = "Fixed shares, catch history reported accurately", col = "black", lty = 2, lwd = 1.4),
               list(label = "Fixed shares, catch history reported with error", col = NAVY, fill = NAVY, lty = 1, pch = 17),
               list(label = "Updated shares", col = RED, fill = RED, lty = 1, pch = 15)),
   MP = key_mp)                                       # 图 4、图 6、补充图 3–4 | Figs 4 and 6, Supplementary Figs 3–4
@@ -232,13 +232,13 @@ for (fig in c("Fig3", "FigS1")) {
       theme_paper
     for (j in 1:2) {
       fleet <- c("W", "OW")[j]
-      # 实线 = 渔获，虚线阶梯 = 配额，都以历史末年总渔获的百分比表示 | solid = catch, dashed steps = quota, % of final historical catch
+      # 实线 = 渔获，虚线阶梯 = 配额，都以历史期最后一年总渔获的百分比表示 | solid = catch, dashed steps = quota, % of the total catch in the final year of the history
       panels[[k + 1 + j]] <- ggplot(d, aes(year)) +
         geom_line(aes(y = 100 * .data[[paste0("C_", fleet)]] / last_total_catch), colour = MP_COL[[i]], linewidth = 1) +
         geom_step(aes(y = 100 * .data[[paste0("attempted_TAC_", fleet)]] / last_total_catch), linetype = "dashed", linewidth = 0.6) +
         scale_x_continuous(breaks = c(1, 5, 10, 15, 20), limits = c(1, 20), expand = c(0, 0)) +
         scale_y_continuous(limits = c(0, c(90, 12)[j]), expand = c(0, 0)) +
-        labs(x = xlab, y = if (j == 1) "% of final historical catch" else NULL, tag = paste0(letters[k + 1 + j], ")")) +
+        labs(x = xlab, y = if (j == 1) "% of the total catch in<br>the final year of the history" else NULL, tag = paste0(letters[k + 1 + j], ")")) +
         geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = paste0(MP[i], ", fleet ", fleet)))) +
         theme_paper
     }
@@ -273,7 +273,7 @@ for (j in 1:2) {
     geom_point(aes(estimate, y, colour = mp, shape = mp), size = 1.7) +
     scale_colour_manual(values = MP_COL) + scale_shape_manual(values = MP_SHAPE) +
     scale_y_reverse(breaks = 1:6, labels = if (j == 1) factor_rows else NULL, limits = c(6.5, 0.5), expand = c(0, 0)) +
-    labs(x = c("Change (percentage points)", "Change (% of final historical catch)")[j], y = NULL, tag = c("a)", "b)")[j]) +
+    labs(x = c("Change (percentage points)", "Change (% of the total catch in<br>the final year of the history)")[j], y = NULL, tag = c("a)", "b)")[j]) +
     geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = c(SB, "Catch")[j]))) +
     theme_paper + theme(axis.ticks.y = element_blank())
 }
@@ -285,48 +285,50 @@ write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), fa
 # ================================================================ 图 5 | Figure 5
 # 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的 TAC）
 # × 三种分配规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
-# 空心方块 = 固定份额，渔获历史准确上报。三种规则画法相同：连线、±1.96 MCSE 与符号。
+# 虚线 = 固定份额，渔获历史准确上报（四个上报水平之间相差不到 0.02，不画符号）。前两种规则画连线、±1.96 MCSE 与符号。
+# 每排的名称写在该排最右面板右侧的标题条上（同 facet_grid 的右侧标题条）。
 # Reporting error and the allocation rules (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
 # fleets W and OW; bottom row, TAC for all four fleets) × three rules × four reporting levels. Red squares =
-# shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; open
-# squares = fixed shares, catch history reported accurately. The three rules are drawn alike, with a line,
-# ±1.96 MCSE and symbols.
+# shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; dashed
+# line = fixed shares, catch history reported accurately (the four levels differ by less than 0.02, so it carries
+# no symbols). The first two rules are drawn with a line, ±1.96 MCSE and symbols. The name of each row is on a
+# strip to the right of its last panel, as the right-hand strips of facet_grid.
 levels5 <- read_csv(file.path(OUT, "13_allocation_rules", "levels_other_factors_off.csv"), show_col_types = FALSE)
 level_names <- c(under_reporting = "Under", accurate = "Accurate", random_error = "Random error", over_reporting = "Over")   # x 轴顺序 | x-axis order
-level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0), guide = guide_axis(n.dodge = 2))
+level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0))
 RULE_COL <- c(updated = RED, fixed_error = NAVY, fixed_accurate = "black")
-RULE_SHAPE <- c(updated = 15, fixed_error = 17, fixed_accurate = 22)
+RULE_SHAPE <- c(updated = 15, fixed_error = 17)
 scopes5 <- c(A = "TAC for fleets W and OW", B = "TAC for all four fleets")                   # 两排 | the two rows
 metrics5 <- c("mean_D", "relative_catch", "uncaught_quota_ratio")                                  # 三列 | the three columns
 titles5 <- c(SB, "Catch", "Uncaught part of the TAC")
-ylabs5 <- c(paste0(SB, " (%)"), "% of final historical catch", "% of the TAC")
-p5 <- list(); strips5 <- list()
+ylabs5 <- c(paste0(SB, " (%)"), "% of the total catch in<br>the final year of the history", "% of the TAC")
+p5 <- list()
 for (i in 1:2) {
-  # 横跨一排三个面板的标题条 | a strip across the three panels of a row
-  strips5[[i]] <- wrap_elements(full = grobTree(rectGrob(gp = gpar(fill = STRIP, col = "black", lwd = 1.2)),
-                                                textGrob(scopes5[[i]], gp = gpar(fontsize = 8.5, fontface = "bold", fontfamily = FONT))))
   for (j in 1:3) {
     d <- levels5 |> filter(scope == names(scopes5)[i], metric == metrics5[j]) |>
       transmute(rule, x = match(level, names(level_names)), value = 100 * mean, se = 100 * mcse) |> arrange(rule, x)
     span <- diff(range(d$value))
-    # 渔获历史准确上报的固定份额不随上报水平变化，是一条水平线 | fixed shares from an accurately reported catch history
-    # do not change with the reporting level and give a level line
-    p5[[3 * (i - 1) + j]] <- ggplot(d, aes(x, value, colour = rule, shape = rule)) +
-      geom_line(linewidth = 0.75) +
-      geom_errorbar(aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, linewidth = 0.4) +
-      geom_point(data = filter(d, rule == "updated"), size = 2.3) + geom_point(data = filter(d, rule == "fixed_error"), size = 2.2) +
-      geom_point(data = filter(d, rule == "fixed_accurate"), fill = "white", size = 2.1, stroke = 0.55) +
+    marked <- filter(d, rule != "fixed_accurate")                      # 画符号的两种规则 | the two rules drawn with symbols
+    p <- ggplot(d, aes(x, value, colour = rule)) +
+      geom_line(data = filter(d, rule == "fixed_accurate"), linetype = "dashed", linewidth = 0.6) +
+      geom_line(data = marked, linewidth = 0.75) +
+      geom_errorbar(data = marked, aes(ymin = value - 1.96 * se, ymax = value + 1.96 * se), width = 0.08, linewidth = 0.4) +
+      geom_point(data = filter(d, rule == "updated"), aes(shape = rule), size = 2.3) + geom_point(data = filter(d, rule == "fixed_error"), aes(shape = rule), size = 2.2) +
       scale_colour_manual(values = RULE_COL) + scale_shape_manual(values = RULE_SHAPE) + level_axis +
       scale_y_continuous(limits = c(min(d$value) - 0.12 * span, max(d$value) + 0.12 * span), expand = c(0, 0)) +
-      labs(x = if (i == 2) "Reporting of overlap catch" else NULL, y = ylabs5[j], tag = paste0(letters[3 * (i - 1) + j], ")")) +
-      geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = titles5[j]))) +
-      theme_paper
+      labs(x = if (i == 2) "Reporting of overlap catch" else NULL, y = ylabs5[j], tag = paste0(letters[3 * (i - 1) + j], ")"))
+    # 标题条：前两列只有面板名称；第三列另在右侧加该排的名称
+    # strips: the panel name in the first two columns; the third column adds the name of the row on the right
+    if (j < 3) p <- p + geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = titles5[j])))
+    if (j == 3) p <- p + geom_blank(data = data.frame(lab = "x", row = "y"), inherit.aes = FALSE) +
+      facet_grid(row ~ lab, labeller = labeller(lab = as_labeller(c(x = titles5[j])), row = as_labeller(c(y = scopes5[[i]]))))
+    # 刻度文字倾斜，四个上报水平排在同一行 | slanted tick labels, so that the four reporting levels sit in one row
+    p5[[3 * (i - 1) + j]] <- p + theme_paper + theme(axis.text.x = element_text(angle = 30, hjust = 1, vjust = 1))
   }
 }
-fig5 <- strips5[[1]] / (p5[[1]] | p5[[2]] | p5[[3]]) / strips5[[2]] / (p5[[4]] | p5[[5]] | p5[[6]]) / legends$Fig5 +
-  plot_layout(heights = c(0.085, 1, 0.085, 1, 0.07))
-ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 6.2, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 6.2, device = cairo_pdf, bg = "white")
+fig5 <- (p5[[1]] | p5[[2]] | p5[[3]]) / (p5[[4]] | p5[[5]] | p5[[6]]) / legends$Fig5 + plot_layout(heights = c(1, 1, 0.07))
+ggsave(file.path(FIG, "Fig5_reporting.png"), fig5, width = 7.2, height = 5.9, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "Fig5_reporting.pdf"), fig5, width = 7.2, height = 5.9, device = cairo_pdf, bg = "white")
 fig5_data <- levels5 |> transmute(scope = scopes5[scope], rule, level, metric, percent = 100 * mean, mcse = 100 * mcse)
 write_csv(fig5_data, file.path(FIG, "Fig5_reporting_data.csv"))
 
@@ -352,7 +354,7 @@ for (j in 1:3) {
     geom_point(aes(estimate, y, colour = mp, shape = mp), size = 1.7) +
     scale_colour_manual(values = MP_COL) + scale_shape_manual(values = MP_SHAPE) +
     scale_y_reverse(breaks = 1:6, labels = if (j == 1) ext_rows$label else NULL, limits = c(6.5, 0.5), expand = c(0, 0)) +
-    labs(x = c("Change<br>(percentage points)", "Change<br>(% of final historical catch)", "Change<br>(% of final historical catch)")[j], y = NULL,
+    labs(x = c("Change<br>(percentage points)", "Change (% of the total catch in<br>the final year of the history)", "Change (% of the total catch in<br>the final year of the history)")[j], y = NULL,
          tag = c("a)", "b)", "c)")[j]) +
     geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) +
     facet_wrap(~lab, labeller = as_labeller(c(x = c(SB, "Catch of fleets W and OW", "Total catch")[j]))) +
@@ -381,7 +383,7 @@ for (j in 1:2) {
   d <- filter(scen, metric == c("mean_D", "relative_catch")[j])
   lim <- max(abs(d$estimate))                        # 两个面板各自对称的色标 | a symmetric colour scale for each panel
   pS2[[j]] <- ggplot(d, aes(mp, row, fill = estimate)) + geom_tile() +
-    scale_fill_distiller(palette = "RdBu", direction = 1, limits = c(-lim, lim), name = c("Change (percentage points)", "Change (% of final historical catch)")[j],
+    scale_fill_distiller(palette = "RdBu", direction = 1, limits = c(-lim, lim), name = c("Change\n(percentage points)", "Change (% of the total catch in\nthe final year of the history)")[j],
                          guide = guide_colourbar(barwidth = unit(1.7, "in"), barheight = unit(0.09, "in"), title.position = "bottom", frame.colour = "black",
                                                  ticks.colour = "black", title.theme = element_text(size = 8.5, hjust = 0.5, family = FONT))) +
     scale_x_discrete(expand = c(0, 0)) + scale_y_reverse(breaks = case_order$row, labels = if (j == 1) case_order$label else NULL, expand = c(0, 0)) +
@@ -417,7 +419,7 @@ for (j in 1:2) {
     geom_point(aes(estimate, y, colour = mp, shape = mp), size = 1.7) +
     scale_colour_manual(values = MP_COL) + scale_shape_manual(values = MP_SHAPE) +
     scale_y_reverse(breaks = 1:12, labels = if (j == 1) config_rows else NULL, limits = c(12.5, 0.5), expand = c(0, 0)) +
-    labs(x = c("Change (percentage points)", "Change (% of final historical catch)")[j], y = NULL, tag = c("a)", "b)")[j]) +
+    labs(x = c("Change (percentage points)", "Change (% of the total catch in<br>the final year of the history)")[j], y = NULL, tag = c("a)", "b)")[j]) +
     geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = c(SB, "Catch")[j]))) +
     theme_paper + theme(axis.ticks.y = element_blank())
 }

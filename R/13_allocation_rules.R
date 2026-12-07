@@ -179,10 +179,10 @@ levels_off <- all_runs[all_runs$S1 == 0 & all_runs$S3 == 0 & all_runs$S4 == 0, c
 write.csv(levels_off, file.path(dest, "levels_other_factors_off.csv"), row.names = FALSE)
 
 # ---- 7. 补充表 13 | Supplementary Table 13 ----
-# 均值 ± MCSE（百分点或 % 历史末年渔获）。绝对值不到 0.005 的效应保留两位有效数字，小于 1e-12 的记为 0。
-# Mean ± MCSE (percentage points or % of final historical catch). Effects below 0.005 in absolute value keep two
+# 均值 ± MCSE（百分点或历史期最后一年总渔获的 %）。绝对值不到 0.005 的效应保留两位有效数字，小于 1e-12 的记为 0。
+# Mean ± MCSE (percentage points or % of the total catch in the final year of the history). Effects below 0.005 in absolute value keep two
 # significant digits, and values below 1e-12 are shown as 0.
-rows13 <- c(mean_D = "SB/SB_F=0 (percentage points)", relative_catch = "Catch (% of final historical catch)",
+rows13 <- c(mean_D = "SB/SB_F=0 (percentage points)", relative_catch = "Catch (% of the total catch in the final year of the history)",
             uncaught_quota_ratio = "Uncaught part of the TAC (percentage points)")
 table13 <- effects |> filter(metric %in% names(rows13)) |>
   mutate(value = 100 * estimate, se = 100 * mcse,

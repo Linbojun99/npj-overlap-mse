@@ -298,7 +298,7 @@ for (cell_id in RUN_CELLS) {
         first_tac_cut = max(0, 1 - yv[[1]]$tac / i0$change_base_catch),
         early_catch_reduction = 1 - mean(Cv[1:3]) / i0$last_total_catch,
         recovery_event = recovered[1], recovery_time_restricted = recovered[2],
-        relative_catch = mean(Ce) / i0$last_total_catch,              # 渔获 / 历史末年总渔获 | catch / final historical catch
+        relative_catch = mean(Ce) / i0$last_total_catch,              # 渔获 / 历史期最后一年的总渔获 | catch / total catch in the final year of the history
         P_below_target = mean(De < target_D),
         mean_D_true_fixed = mean(Dt), mean_D_est_fixed = mean(Dm),
         estimation_bias_fixed = mean(Dm - Dt), estimation_rmse_fixed = sqrt(mean((Dm - Dt)^2)),
