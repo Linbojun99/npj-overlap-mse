@@ -7,7 +7,7 @@
 # use navy, deep red, ochre, purple and green, and continuous scales use ColorBrewer palettes.
 # 图 1a 的 EEZ 外框为可选项：设定 EEZ_SHP 指向 Marine Regions EEZ v12（0–360 经度版）并安装 sf。
 # EEZ outlines in Fig. 1a are optional: set EEZ_SHP to the Marine Regions EEZ v12 shapefile (0–360 longitudes)
-# and install sf.
+# and install sf. 图 2a 的陆地取自 maps 包 | the land of Fig. 2a comes from the maps package.
 #   EEZ_SHP=/path/to/eez_v12_0_360.shp Rscript R/14_figures.R
 
 source("R/00_settings.R")
@@ -16,7 +16,7 @@ suppressPackageStartupMessages({ library(ggplot2); library(patchwork); library(g
 # ---- 0. 颜色、主题与图例 | colours, theme and legends ----
 NAVY <- "#1F5673"; RED <- "#A31515"; OCHRE <- "#C98A00"; PURPLE <- "#6B4C8A"; GREEN <- "#2E7D4F"
 STRIP <- "grey85"; BAND <- "grey95"
-MP_LONG <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
+MP_LONG <- c("MP-A WCPFC TAC", "MP-B TAC for all five fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 MP <- c("MP-A", "MP-B", "MP-C", "MP-D")
 MP_COL <- setNames(c(NAVY, RED, OCHRE, PURPLE), MP)
 MP_SHAPE <- setNames(c(16, 15, 17, 18), MP)        # 圆、方、三角、菱形 | circle, square, triangle, diamond
@@ -168,30 +168,72 @@ ggsave(file.path(FIG, "Fig1_public_data.png"), fig1, width = 7.2, height = 7.7, 
 ggsave(file.path(FIG, "Fig1_public_data.pdf"), fig1, width = 7.2, height = 7.7, device = cairo_pdf, bg = "white")
 
 # ================================================================ 图 2 | Figure 2
-# a) 三个区域与船队（T 船队只在 MP 范围外渔获实验中从 W 船队分出）；b) 每年的闭环；c) 捕捞控制规则
-# a) regions and fleets (fleet T is separated from fleet W only in the experiment on catch outside the MP); b) annual closed loop; c) harvest control rule
-cards <- rbind(data.frame(x = c(0.8, 3.9, 7.0), y = 5.5, w = 2.25, head = c("R1  WCPFC only", "R2  Overlap area", "R3  EPO only"), body = c("Fleets W and T", "Fleets OW and OI", "Fleet E")),
-               data.frame(x = c(0.6, 6.5, 6.5, 0.6), y = c(3.2, 3.2, 0.6, 0.6), w = 2.9,
-                          head = c("Operating model", "Observations", "Estimation method", "Management and fishing"),
-                          body = c("Survival, recruitment and catch", "Reported catch and abundance indices", "Age-structured population update", "HCR, TAC, allocation, catch")))
+# a) 三个区域与五支船队的地图；b) 每年的闭环；c) 捕捞控制规则
+# a) map of the three regions and the five fleets; b) annual closed loop; c) harvest control rule
+#
+# a) 的边界：WCPFC 公约区在南太平洋的东界沿 150°W 到 4°S、沿 4°S 到 130°W、再沿 130°W 向南；IATTC 公约区的西界为 150°W、
+#    南界为 50°S；两者重疊的部分（4°S–50°S、150°W–130°W）是重疊区。R1 只属于 WCPFC 公约区：W 船队是 10°S 以南的渔业
+#    （已通过的 MP 的适用范围），T 船队是赤道至 10°S 的 WCPFC 延绳钓渔业。R2 是重疊区（OW、OI 船队）。R3 只属于 IATTC 公约区
+#    （E 船队）。模型的区域没有纬度结构：整个重疊区画为 R2，R1 与 R3 画到 50°S。
+# Boundaries of panel a: the eastern boundary of the WCPFC Convention Area in the South Pacific runs along 150°W to 4°S,
+#    along 4°S to 130°W and then south along 130°W; the IATTC Convention Area is bounded by 150°W in the west and 50°S in
+#    the south; the part in both (4°S–50°S, 150°W–130°W) is the overlap area. R1 lies only in the WCPFC Convention Area:
+#    fleet W is the fisheries south of 10°S (the area of application of the adopted MP) and fleet T the WCPFC longline
+#    fishery between the equator and 10°S. R2 is the overlap area (fleets OW and OI). R3 lies only in the IATTC
+#    Convention Area (fleet E). The regions of the model have no latitudinal structure: the whole overlap area is drawn
+#    as R2, and R1 and R3 are drawn to 50°S.
+FLEET_FILL <- c(W = PURPLE, T = GREEN, O = OCHRE, E = RED)   # 深蓝留给 c) 的曲线，同一张图内颜色不重复 | navy is kept for the curve of panel c, so no colour is used twice
+areas <- rbind(data.frame(fleet = "W", x = c(140, 210, 210, 140), y = c(-10, -10, -50, -50)),               # 150°W 以西、10°S 以南 | west of 150°W, south of 10°S
+               data.frame(fleet = "T", x = c(140, 210, 210, 140), y = c(0, 0, -10, -10)),                   # 150°W 以西、赤道至 10°S | west of 150°W, equator to 10°S
+               data.frame(fleet = "O", x = c(210, 230, 230, 210), y = c(-4, -4, -50, -50)),                 # 重疊区 | the overlap area
+               data.frame(fleet = "E", x = c(210, 290, 290, 230, 230, 210), y = c(0, 0, -50, -50, -4, -4))) # 重疊区以外的东太平洋 | EPO outside the overlap area
+outlines <- rbind(data.frame(region = "R1", x = c(140, 210, 210, 140, 140), y = c(0, 0, -50, -50, 0)),
+                  data.frame(region = "R2", x = c(210, 230, 230, 210, 210), y = c(-4, -4, -50, -50, -4)),
+                  data.frame(region = "R3", x = c(210, 290, 290, 230, 230, 210, 210), y = c(0, 0, -50, -50, -4, -4, 0)))
+# 陆地取自 maps 包的 world2（经度 0–360），只留地图范围内的多边形 | land from the world2 database of the maps package (longitudes 0–360), polygons within the map only
+land <- map_data("world2")
+in_map <- tapply(seq_len(nrow(land)), land$group, function(i) any(land$long[i] > 135 & land$long[i] < 295 & land$lat[i] > -60 & land$lat[i] < 10))
+land <- land[land$group %in% names(in_map)[in_map], ]
+region_names <- data.frame(x = c(193, 220, 258), y = c(-45, -44.3, -45), label = c("R1  WCPFC only", "R2\nOverlap area", "R3  EPO only"))
+fleet_names <- data.frame(x = c(190, 172, 220, 255), y = c(-27, -5, -17, -27), label = c("Fleet W", "Fleet T", "Fleets\nOW and OI", "Fleet E"))
+moves <- data.frame(x = c(203.5, 223.5), xend = c(216.5, 236.5), y = -33)                                   # 区域之间的鱼群移动 | movement between regions
+tags_a <- data.frame(x = c(210, 230, 220, 186, 269), y = c(-29.3, -29.3, -8.2, -5, -27), label = c("S3", "S3", "S1", "S4", "S4"))   # 实施因子 | implementation factors
+p2a <- ggplot() +
+  geom_polygon(data = areas, aes(x, y, group = fleet, fill = fleet), alpha = 0.4) +
+  geom_path(data = outlines, aes(x, y, group = region), linewidth = 0.55) +
+  # W 与 T 船队的分界用细实线；虚线在本图只表示 c) 的目标参考点 | a thin solid line separates fleets W and T; in this figure a dashed line means the target reference point of panel c only
+  annotate("segment", x = 140, xend = 210, y = -10, yend = -10, linewidth = 0.3) +
+  geom_polygon(data = land, aes(long, lat, group = group), fill = "grey86", colour = "grey40", linewidth = 0.1) +
+  geom_segment(data = moves, aes(x, y, xend = xend, yend = y), linewidth = 0.45, arrow = arrow(length = unit(1.6, "mm"), ends = "both", type = "closed")) +
+  geom_text(data = region_names, aes(x, y, label = label), fontface = "bold", size = 3.0, family = FONT, lineheight = 0.95) +
+  geom_text(data = fleet_names, aes(x, y, label = label), size = 2.65, family = FONT, lineheight = 0.95) +
+  geom_label(data = tags_a, aes(x, y, label = label), fill = "white", colour = "black", fontface = "bold", size = 2.65, family = FONT,
+             label.padding = unit(0.16, "lines"), label.r = unit(0, "lines"), linewidth = 0.3) +
+  scale_fill_manual(values = FLEET_FILL) +
+  scale_x_continuous(breaks = c(150, 180, 210, 230, 260), labels = c("150°E", "180°", "150°W", "130°W", "100°W"), expand = c(0, 0)) +
+  scale_y_continuous(breaks = c(-50, -30, -10, -4, 0), labels = c("50°S", "30°S", "10°S", "4°S", "0°"), expand = c(0, 0)) +
+  coord_fixed(xlim = c(140, 290), ylim = c(-55, 5)) + labs(x = NULL, y = NULL, tag = "a)") +
+  geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = "Regions and fleets"))) +
+  theme_paper
+# b) 每年的闭环：四个方框与它们之间传递的量；S2 作用在上报渔获上 | b) the annual closed loop: four boxes and the quantities passed between them; S2 acts on the reported catch
+cards <- data.frame(x = c(0.6, 6.5, 6.5, 0.6), y = c(3.2, 3.2, 0.6, 0.6), w = 2.9,
+                    head = c("Operating model", "Observations", "Estimation method", "Management and fishing"),
+                    body = c("Survival, recruitment and catch", "Reported catch and abundance indices", "Age-structured population update", "HCR, TAC, allocation, catch"))
 band <- 0.42                                         # 方框顶部灰条的高度 | height of the grey band on top of each box
 arrows <- data.frame(x = c(3.5, 7.95, 6.5, 2.05), y = c(3.7, 3.2, 1.1, 1.6), xend = c(6.5, 7.95, 3.5, 2.05), yend = c(3.7, 1.6, 1.1, 3.2))
-links <- data.frame(x = c(3.05, 6.15), xend = c(3.9, 7.0), y = 5.85)          # 区域之间的鱼群移动 | movement between regions
-tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 1.2, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S4", "S2"))   # 实施因子 | implementation factors
 notes <- data.frame(x = c(5, 8.1, 5, 2.2), y = c(3.47, 2.4, 0.85, 2.4), label = c("Catch and indices", "Reported catch\nand indices", "Estimated stock status", "Removals"), hjust = c(0.5, 0, 0.5, 0))
-p2ab <- ggplot() +
+p2b <- ggplot() +
   geom_rect(data = cards, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + 1), fill = "white", colour = "black", linewidth = 0.45) +
   geom_rect(data = cards, aes(xmin = x, xmax = x + w, ymin = y + 1 - band, ymax = y + 1), fill = STRIP, colour = "black", linewidth = 0.45) +
   geom_segment(data = cards, aes(x = x, xend = x + w, y = y + 1 - band, yend = y + 1 - band), linewidth = 0.8) +
   geom_text(data = cards, aes(x + w / 2, y + 1 - band / 2, label = head), fontface = "bold", size = 3.0, family = FONT) +
   geom_text(data = cards, aes(x + w / 2, y + (1 - band) / 2, label = body), size = 2.65, family = FONT) +
   geom_segment(data = arrows, aes(x, y, xend = xend, yend = yend), linewidth = 0.45, arrow = arrow(length = unit(1.8, "mm"), type = "closed")) +
-  geom_segment(data = links, aes(x, y, xend = xend, yend = y), linewidth = 0.45, arrow = arrow(length = unit(1.6, "mm"), ends = "both", type = "closed")) +
-  geom_label(data = tags, aes(x, y, label = label), fill = "white", colour = "black", fontface = "bold", size = 2.65, family = FONT,
-             label.padding = unit(0.16, "lines"), label.r = unit(0, "lines"), linewidth = 0.3) +
+  annotate("label", x = 5.0, y = 4.02, label = "S2", fill = "white", colour = "black", fontface = "bold", size = 2.65, family = FONT,
+           label.padding = unit(0.16, "lines"), label.r = unit(0, "lines"), linewidth = 0.3) +
   geom_text(data = notes, aes(x, y, label = label, hjust = hjust), size = 2.65, family = FONT, lineheight = 0.95) +
-  annotate("text", x = 0, y = c(6.85, 4.7), label = c("a)", "b)"), fontface = "bold", size = 3.55, family = FONT, hjust = 0) +
-  coord_cartesian(xlim = c(0, 10), ylim = c(0.4, 7), expand = FALSE) + theme_void()
+  coord_cartesian(xlim = c(0, 10), ylim = c(0.4, 4.4), expand = FALSE) + labs(tag = "b)") + theme_void() +
+  theme(plot.tag = element_text(face = "bold", size = 10, family = FONT))
 # HCR（CMM 2025-01）：0.37 以下 0.20；0.37–0.94 曲率 10 的指数段；0.94–1.29 为 1.09；1.59 时 1.29
 # HCR (CMM 2025-01): 0.20 below 0.37; exponential section with curvature 10 from 0.37 to 0.94; 1.09 from 0.94 to 1.29; 1.29 at 1.59
 curve <- data.frame(status = seq(0, 2, length.out = 801))
@@ -206,17 +248,17 @@ p2c <- ggplot(curve, aes(status, scalar)) + geom_vline(xintercept = 0.96, linety
   labs(x = "Relative stock status", y = "HCR scalar", tag = "c)") +
   geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = "Harvest control rule"))) +
   theme_paper
-fig2 <- p2ab / (plot_spacer() | p2c | plot_spacer()) / legends$Fig2 + plot_layout(heights = c(3.75, 1.5, 0.16)) &
+fig2 <- p2a / p2b / (plot_spacer() | p2c | plot_spacer()) / legends$Fig2 + plot_layout(heights = c(3.0, 2.4, 1.5, 0.16)) &
   theme(plot.background = element_rect(fill = "white", colour = NA))
-fig2[[2]] <- fig2[[2]] + plot_layout(widths = c(0.55, 1, 0.55))   # HCR 面板置中 | centre the HCR panel
-ggsave(file.path(FIG, "Fig2_design.png"), fig2, width = 7.2, height = 6.0, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "Fig2_design.pdf"), fig2, width = 7.2, height = 6.0, device = cairo_pdf, bg = "white")
+fig2[[3]] <- fig2[[3]] + plot_layout(widths = c(0.55, 1, 0.55))   # HCR 面板置中 | centre the HCR panel
+ggsave(file.path(FIG, "Fig2_design.png"), fig2, width = 7.2, height = 7.8, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "Fig2_design.pdf"), fig2, width = 7.2, height = 7.8, device = cairo_pdf, bg = "white")
 
 # ================================================================ 图 3 与补充图 1 | Figure 3 and Supplementary Figure 1
-# 情景 C05（全部因子关闭）第 1 个重复：SB/SB_F=0 与目标参考点，W、OW 船队的渔获与配额；该情景是确定性的
-# Replicate 1 of scenario C05 (all factors off): SB/SB_F=0 with the target reference point, and catch and quota of
+# 情景 C07（全部因子关闭）第 1 个重复：SB/SB_F=0 与目标参考点，W、OW 船队的渔获与配额；该情景是确定性的
+# Replicate 1 of scenario C07 (all factors off): SB/SB_F=0 with the target reference point, and catch and quota of
 # fleets W and OW; the scenario is deterministic
-traj <- read_csv(file.path(OUT, "07_reference", "first_replicate_trajectories.csv"), show_col_types = FALSE) |> filter(case_id == "C05")
+traj <- read_csv(file.path(OUT, "07_reference", "first_replicate_trajectories.csv"), show_col_types = FALSE) |> filter(case_id == "C07")
 for (fig in c("Fig3", "FigS1")) {
   idx <- if (fig == "Fig3") 1:2 else 3:4             # 图 3：MP-A、MP-B；补充图 1：MP-C、MP-D | Fig. 3: MP-A, MP-B; Supp. Fig. 1: MP-C, MP-D
   panels <- list()
@@ -251,19 +293,16 @@ for (fig in c("Fig3", "FigS1")) {
 }
 
 # ================================================================ 图 4 | Figure 4
-# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）与 T 船队容量增长（11）
-# effects of the implementation factors in the reference case, with the random error of step 12 and the growth of fleet T of step 11
+# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应（08），含随机误差（12）
+# effects of the implementation factors in the reference case (step 08), with the random error of step 12
 marg <- read_csv(file.path(OUT, "08_analysis", "marginal.csv"), show_col_types = FALSE) |> filter(config_id == "reference") |>
   select(mp, contrast, metric, estimate, mcse)
 random_error <- read_csv(file.path(OUT, "12_random_error", "effects.csv"), show_col_types = FALSE) |> filter(level == "random_error") |>
   transmute(mp, contrast = "random_error", metric, estimate, mcse)
-# T 船队一行：E 不变、T 每年 +3%，相对两支船队都不变 | the row for fleet T: E constant and T +3% per year, against both constant
-fleet_T <- read_csv(file.path(OUT, "11_external_catch", "reference", "marginal_effects.csv"), show_col_types = FALSE) |>
-  filter(E_level == 0, T_level == 1) |> transmute(mp = MP_LONG[match(mp, MP)], contrast = "T+", metric, estimate = effect, mcse)
 factor_rows <- c("S1+" = "S1 Choice of applicable measures", "S2-" = "S2 Under-reporting", "S2+" = "S2 Over-reporting", "random_error" = "S2 Random error",
-                 "S3+" = "S3 Time-varying movement", "S4+" = "S4 Catch outside the MP\n(fleet E capacity +3% per year)",
-                 "T+" = "S4 Catch outside the MP\n(fleet T capacity +3% per year)")
-effects4 <- bind_rows(marg, random_error, fleet_T) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
+                 "S3+" = "S3 Time-varying movement", "S4E" = "S4 Catch outside the MP\n(fleet E capacity +3% per year)",
+                 "S4T" = "S4 Catch outside the MP\n(fleet T capacity +3% per year)")
+effects4 <- bind_rows(marg, random_error) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
   mutate(row = match(contrast, names(factor_rows)), mp = MP[match(mp, MP_LONG)], estimate = 100 * estimate, mcse = 100 * mcse)
 p4 <- list()
 for (j in 1:2) {
@@ -288,12 +327,12 @@ ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.
 write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), factor = contrast, mp, estimate, mcse), file.path(FIG, "Fig4_factor_effects_data.csv"))
 
 # ================================================================ 图 5 | Figure 5
-# 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排四支船队的 TAC）
+# 上报误差与分配规则（13），S1、S3、S4 都关：TAC 的两种范围（上排 W、OW 船队；下排五支船队的 TAC）
 # × 三种分配规则 × 四个上报水平。红色方块 = 按上报渔获更新的份额；蓝色三角 = 固定份额，渔获历史含上报误差；
 # 虚线 = 固定份额，渔获历史准确上报（四个上报水平之间相差不到 0.02，不画符号）。前两种规则画连线、±1.96 MCSE 与符号。
 # 每排的名称写在该排最右面板右侧的标题条上（同 facet_grid 的右侧标题条）。
 # Reporting error and the allocation rules (step 13) with S1, S3 and S4 off: two scopes of the TAC (top row,
-# fleets W and OW; bottom row, TAC for all four fleets) × three rules × four reporting levels. Red squares =
+# fleets W and OW; bottom row, TAC for all five fleets) × three rules × four reporting levels. Red squares =
 # shares updated from reported catch; navy triangles = fixed shares, catch history reported with error; dashed
 # line = fixed shares, catch history reported accurately (the four levels differ by less than 0.02, so it carries
 # no symbols). The first two rules are drawn with a line, ±1.96 MCSE and symbols. The name of each row is on a
@@ -303,7 +342,7 @@ level_names <- c(under_reporting = "Under", accurate = "Accurate", random_error 
 level_axis <- scale_x_continuous(breaks = 1:4, labels = level_names, limits = c(0.5, 4.5), expand = c(0, 0))
 RULE_COL <- c(updated = RED, fixed_error = NAVY, fixed_accurate = "black")
 RULE_SHAPE <- c(updated = 15, fixed_error = 17)
-scopes5 <- c(A = "TAC for fleets W and OW", B = "TAC for all four fleets")                   # 两排 | the two rows
+scopes5 <- c(A = "TAC for fleets W and OW", B = "TAC for all five fleets")                   # 两排 | the two rows
 metrics5 <- c("mean_D", "relative_catch", "uncaught_quota_ratio")                                  # 三列 | the three columns
 titles5 <- c(SB, "Catch", "Uncaught part of the TAC")
 ylabs5 <- c(paste0(SB, " (%)"), "% of the total catch in<br>the final year of the history", "% of the TAC")
@@ -338,9 +377,11 @@ fig5_data <- levels5 |> transmute(scope = scopes5[scope], rule, level, metric, p
 write_csv(fig5_data, file.path(FIG, "Fig5_reporting_data.csv"))
 
 # ================================================================ 图 6 | Figure 6
-# MP 范围外的渔获：E 船队（重疊区以外的东太）与 T 船队（赤道至 10°S 的中西太延绳钓），容量每年 −3% 或 +3%
-# Catch outside the scope of the MP: fleet E (EPO outside the overlap area) and fleet T (WCPFC longline fishery
-# between the equator and 10°S), capacity −3% or +3% per year
+# MP 范围外的渔获（S4 的全部水平，11）：E 船队（重疊区以外的东太）与 T 船队（赤道至 10°S 的中西太延绳钓），
+# 容量每年 −3% 或 +3%，相对两支船队容量都不变
+# Catch outside the scope of the MP (all levels of S4, step 11): fleet E (EPO outside the overlap area) and fleet T
+# (WCPFC longline fishery between the equator and 10°S), capacity −3% or +3% per year, against constant capacity of
+# both fleets
 ext_rows <- data.frame(E_level = c(-1, 1, 0, 0, -1, 1), T_level = c(0, 0, -1, 1, -1, 1),
                        label = c("Fleet E, −3% per year", "Fleet E, +3% per year", "Fleet T, −3% per year", "Fleet T, +3% per year",
                                  "Both fleets, −3% per year", "Both fleets, +3% per year"))
@@ -372,16 +413,18 @@ write_csv(ext |> filter(metric %in% c("mean_D", "relative_catch_MP_fleets", "rel
           file.path(FIG, "Fig6_external_catch_data.csv"))
 
 # ================================================================ 补充图 2 | Supplementary Figure 2
-# 参考配置的全部 24 个情景，相对同一 MP 下全部因子关闭的情景之差（配对，300 个重复的均值）
-# All 24 scenarios of the reference case as differences from the scenario with all factors off under the same MP (paired, mean of 300 replicates)
+# 参考配置的全部 36 个情景，相对同一 MP 下全部因子关闭的情景之差（配对，300 个重复的均值）
+# All 36 scenarios of the reference case as differences from the scenario with all factors off under the same MP (paired, mean of 300 replicates)
 paired <- read_csv(file.path(OUT, "08_analysis", "paired.csv"), show_col_types = FALSE)
 REPORTING <- c("-1" = "under-reporting", "0" = "accurate", "1" = "over-reporting")
+GROWTH <- c(off = "off", E = "fleet E", T = "fleet T")                    # S4 的三个水平，也是行的顺序 | the three levels of S4, also the order of the rows
 scen <- paired |> filter(config_id == "reference", metric %in% c("mean_D", "relative_catch")) |>
-  mutate(mp = factor(MP[match(mp, MP_LONG)], MP), estimate = 100 * estimate)
+  mutate(mp = factor(MP[match(mp, MP_LONG)], MP), estimate = 100 * estimate, S4 = factor(S4, names(GROWTH)))
 case_order <- scen |> distinct(case_id, S1, S2, S3, S4) |> arrange(S3, S4, S2, S1) |>
   mutate(label = paste0("S1 ", ifelse(S1 == 1, "on", "off"), ", S2 ", REPORTING[as.character(S2)], ", S3 ", ifelse(S3 == 1, "on", "off"),
-                        ", S4 ", ifelse(S4 == 1, "on", "off")),
+                        ", S4 ", GROWTH[as.character(S4)]),
          row = row_number())
+stopifnot(nrow(case_order) == 36)
 scen <- scen |> inner_join(select(case_order, case_id, row, label), by = "case_id")
 pS2 <- list()
 for (j in 1:2) {
@@ -397,19 +440,19 @@ for (j in 1:2) {
     theme_paper + theme(legend.position = "bottom", axis.ticks.y = element_blank(), legend.margin = margin(0, 0, 0, 0))
 }
 figS2 <- pS2[[1]] | pS2[[2]]
-ggsave(file.path(FIG, "FigS2_all_scenarios.png"), figS2, width = 7.2, height = 6.4, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "FigS2_all_scenarios.pdf"), figS2, width = 7.2, height = 6.4, device = cairo_pdf, bg = "white")
+ggsave(file.path(FIG, "FigS2_all_scenarios.png"), figS2, width = 7.2, height = 8.6, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "FigS2_all_scenarios.pdf"), figS2, width = 7.2, height = 8.6, device = cairo_pdf, bg = "white")
 
 # ================================================================ 补充图 3 | Supplementary Figure 3
-# 三个重叠区过程同时开启的情景（S1 开、多报、S3 开、S4 关，C23）在 12 个配置中相对 C05 的效应；前 6 行为参考配置与生物学配置
-# The three overlap-area processes together (S1 on, over-reporting, S3 on, S4 off; C23) against C05 in the 12 configurations; the first
+# 三个重叠区过程同时开启的情景（S1 开、多报、S3 开、S4 关，C34）在 12 个配置中相对 C07 的效应；前 6 行为参考配置与生物学配置
+# The three overlap-area processes together (S1 on, over-reporting, S3 on, S4 off; C34) against C07 in the 12 configurations; the first
 # six rows are the reference case and the biological configurations
 config_rows <- c(reference = "Reference case", adult_M_0.24 = "Adult M = 0.24 per year", adult_M_0.36 = "Adult M = 0.36 per year",
                  adult_M_0.54 = "Adult M = 0.54 per year", steepness_0.65 = "Steepness h = 0.65", steepness_0.95 = "Steepness h = 0.95",
                  connectivity_0.5 = "Connectivity × 0.5", connectivity_2 = "Connectivity × 2", selectivity_2.5 = "Selectivity a50 = 2.5",
                  selectivity_4.5 = "Selectivity a50 = 4.5", errors = "Errors in history\nand projection",
                  movement_information = "Movement information\nin estimation")
-combined <- paired |> filter(S1 == 1, S2 == 1, S3 == 1, S4 == 0, metric %in% c("mean_D", "relative_catch")) |>
+combined <- paired |> filter(S1 == 1, S2 == 1, S3 == 1, S4 == "off", metric %in% c("mean_D", "relative_catch")) |>
   mutate(row = match(config_id, names(config_rows)), mp = MP[match(mp, MP_LONG)], estimate = 100 * estimate, mcse = 100 * mcse)
 pS3 <- list()
 for (j in 1:2) {
