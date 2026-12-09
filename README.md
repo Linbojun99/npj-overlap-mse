@@ -25,4 +25,4 @@ N_REP=300 Rscript R/13_allocation_rules.R # three allocation rules under two sco
 Rscript R/14_figures.R                    # Figs 1–6 and Supplementary Figs 1–4
 ```
 
-Fig. 1a shows EEZ boundaries when `EEZ_SHP` points to the Marine Regions EEZ v12 shapefile with 0–360° longitudes (requires `sf`). `10_gear_structure.R` is an additional analysis with separate longline and troll fleets; no figure or table of the Article uses it. It takes fleets W, OW, OI and E from steps 03–05 and does not run with the five fleets.
+Fig. 1a shows EEZ boundaries when `EEZ_SHP` points to the Marine Regions EEZ v12 shapefile with 0–360° longitudes (requires `sf`).
