@@ -1,6 +1,6 @@
-# 08_effects.R — 配对效应、边际效应、补充表 9 与 15，以及正文中的数字（图 4、5，补充图 2–4，补充表 7–10、15、16）
-# 08_effects.R — paired effects, marginal effects, Supplementary Tables 9 and 15, and the numbers quoted in the Article
-#                (Figs 4 and 5, Supplementary Figs 2–4, Supplementary Tables 7–10, 15 and 16)
+# 08_effects.R — 配对效应、边际效应、补充表 9 与 16，以及正文中的数字（图 4、5，补充图 2–4，补充表 7–10、16、17）
+# 08_effects.R — paired effects, marginal effects, Supplementary Tables 9 and 16, and the numbers quoted in the Article
+#                (Figs 4 and 5, Supplementary Figs 2–4, Supplementary Tables 7–10, 16 and 17)
 #
 # 需要 07 对 12 个配置各运行一次（N_REP 相同）| needs step 07 run once for each of the 12 configurations (same N_REP)
 # 配对：同一 MP、同一重复内比较（随机数相同）；效应先在重复内平均，再跨重复求均值与 MCSE。
@@ -32,8 +32,8 @@ absolute <- all_metrics |>
   summarise(estimate = mean(value, na.rm = TRUE), n_rep = sum(!is.na(value)),
             mcse = sd(value, na.rm = TRUE) / sqrt(sum(!is.na(value))), .groups = "drop")
 
-# ---- 3. 相对情景 C05（S1–S4 全关）的配对效应（补充图 2、3，补充表 16）----
-# ---- 3. paired effects against C05 (Supplementary Figs 2 and 3, Supplementary Table 16) ----
+# ---- 3. 相对情景 C05（S1–S4 全关）的配对效应（补充图 2、3，补充表 17）----
+# ---- 3. paired effects against C05 (Supplementary Figs 2 and 3, Supplementary Table 17) ----
 outcomes <- c("mean_D", "D_overlap", "relative_catch", "mae_target", "outside_W_fraction")
 paired <- list()
 for (o in outcomes) {
@@ -47,8 +47,8 @@ for (o in outcomes) {
 }
 paired <- bind_rows(paired)
 
-# ---- 4. 边际效应：某因子开 vs 关，其他因子固定，在重复内对其他因子平均（图 4，补充表 8、15）----
-# ---- 4. marginal effects: factor on vs off with the others fixed, averaged over the others within replicate (Fig. 4, Supplementary Tables 8 and 15) ----
+# ---- 4. 边际效应：某因子开 vs 关，其他因子固定，在重复内对其他因子平均（图 4，补充表 8、16）----
+# ---- 4. marginal effects: factor on vs off with the others fixed, averaged over the others within replicate (Fig. 4, Supplementary Tables 8 and 16) ----
 marginal <- list()
 for (f in FACTORS) for (o in c("mean_D", "D_overlap", "relative_catch", "mae_target")) {
   keys <- c("config_id", "mp", "rep", setdiff(FACTORS, f))
@@ -94,7 +94,7 @@ print(as.data.frame(absolute |> filter(config_id == "reference", mp == "MP-B TAC
                                        metric %in% c("mean_D", "relative_catch", "mae_target")) |>
   mutate(value = round(100 * estimate, 2)) |> select(case_id, metric, value) |> pivot_wider(names_from = metric, values_from = value)))
 
-cat("\n== Supplementary Fig. 3, Table 16: the three overlap-area processes together (C23) vs all factors off (C05), change in SB/SB_F=0 (percentage points) ==\n")
+cat("\n== Supplementary Fig. 3, Table 17: the three overlap-area processes together (C23) vs all factors off (C05), change in SB/SB_F=0 (percentage points) ==\n")
 print(as.data.frame(paired |> filter(case_id == "C23", metric == "mean_D") |>
   mutate(value = round(100 * estimate, 2), mp = substr(mp, 1, 4)) |> select(config_id, mp, value) |>
   pivot_wider(names_from = mp, values_from = value)))
@@ -120,8 +120,8 @@ write.csv(table9, file.path(dest, "supplementary_table_9.csv"), row.names = FALS
 cat("\n== Supplementary Table 9: quota use with S3 off and on, reference case (percent) ==\n")
 print(setNames(as.data.frame(table9), c("MP", "S3", "W full quota", "OW full quota", "uncaught TAC", "catch")), right = FALSE)
 
-# ---- 9. 补充表 15：12 个配置中各因子对 SB/SB_F=0 的效应（百分点）----
-# ---- 9. Supplementary Table 15: effect of each factor on SB/SB_F=0 in the 12 configurations (percentage points) ----
+# ---- 9. 补充表 16：12 个配置中各因子对 SB/SB_F=0 的效应（百分点）----
+# ---- 9. Supplementary Table 16: effect of each factor on SB/SB_F=0 in the 12 configurations (percentage points) ----
 # 第 4 节的边际效应；四舍五入为 0 的值不带正负号 | marginal effects of section 4; values that round to zero are unsigned
 config_labels <- c(reference = "Reference case", adult_M_0.24 = "Adult M = 0.24 yr⁻¹", adult_M_0.36 = "Adult M = 0.36 yr⁻¹",
                    adult_M_0.54 = "Adult M = 0.54 yr⁻¹", steepness_0.65 = "Steepness h = 0.65", steepness_0.95 = "Steepness h = 0.95",
@@ -130,17 +130,17 @@ config_labels <- c(reference = "Reference case", adult_M_0.24 = "Adult M = 0.24 
                    movement_information = "Movement information in estimation")
 contrast_labels <- c("S1+" = "S1 Choice of applicable measures", "S2-" = "S2 Under-reporting", "S2+" = "S2 Over-reporting",
                      "S3+" = "S3 Time-varying movement", "S4+" = "S4 Catch outside the MP")
-t15 <- marginal |> filter(metric == "mean_D") |>
+t16 <- marginal |> filter(metric == "mean_D") |>
   mutate(value = sprintf("%+.2f", 100 * estimate), value = ifelse(as.numeric(value) == 0, "0.00", value))
-table15 <- t15 |>
+table16 <- t16 |>
   transmute(Configuration = factor(config_labels[config_id], config_labels), MP = substr(mp, 1, 4),
             contrast = factor(contrast_labels[contrast], contrast_labels), value) |>
   pivot_wider(names_from = contrast, values_from = value, names_sort = TRUE) |> arrange(Configuration, MP)
-write.csv(table15, file.path(dest, "supplementary_table_15.csv"), row.names = FALSE)
-cat("\n== Supplementary Table 15: effects on SB/SB_F=0 (percentage points) in the 12 configurations ==\n")
-print(setNames(as.data.frame(table15), c("configuration", "MP", "S1", "S2 under", "S2 over", "S3", "S4")), right = FALSE)
+write.csv(table16, file.path(dest, "supplementary_table_16.csv"), row.names = FALSE)
+cat("\n== Supplementary Table 16: effects on SB/SB_F=0 (percentage points) in the 12 configurations ==\n")
+print(setNames(as.data.frame(table16), c("configuration", "MP", "S1", "S2 under", "S2 over", "S3", "S4")), right = FALSE)
 # 表注中的两项检查 | the two checks stated in the table note
-tested <- t15 |> filter((contrast %in% c("S2-", "S2+") & mp %in% c("MP-B TAC for all four fleets", "MP-C TAC with deduction")) | contrast %in% c("S3+", "S4+"))
-cat("largest MCSE:", round(100 * max(t15$mcse), 3), "percentage points | reporting error under MP-B and MP-C, S3 and S4:",
+tested <- t16 |> filter((contrast %in% c("S2-", "S2+") & mp %in% c("MP-B TAC for all four fleets", "MP-C TAC with deduction")) | contrast %in% c("S3+", "S4+"))
+cat("largest MCSE:", round(100 * max(t16$mcse), 3), "percentage points | reporting error under MP-B and MP-C, S3 and S4:",
     sum(abs(tested$estimate) > 1.96 * tested$mcse), "of", nrow(tested), "intervals of ±1.96 MCSE exclude zero\n")
 cat("08 done:", dest, "\n")

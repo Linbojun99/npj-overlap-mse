@@ -168,15 +168,16 @@ ggsave(file.path(FIG, "Fig1_public_data.png"), fig1, width = 7.2, height = 7.7, 
 ggsave(file.path(FIG, "Fig1_public_data.pdf"), fig1, width = 7.2, height = 7.7, device = cairo_pdf, bg = "white")
 
 # ================================================================ 图 2 | Figure 2
-# a) 三个区域与四支船队；b) 每年的闭环；c) 捕捞控制规则 | a) regions and fleets; b) annual closed loop; c) harvest control rule
-cards <- rbind(data.frame(x = c(0.8, 3.9, 7.0), y = 5.5, w = 2.25, head = c("R1  WCPFC only", "R2  Overlap area", "R3  EPO only"), body = c("Fleet W", "Fleets OW and OI", "Fleet E")),
+# a) 三个区域与船队（T 船队只在 MP 范围外渔获实验中从 W 船队分出）；b) 每年的闭环；c) 捕捞控制规则
+# a) regions and fleets (fleet T is separated from fleet W only in the experiment on catch outside the MP); b) annual closed loop; c) harvest control rule
+cards <- rbind(data.frame(x = c(0.8, 3.9, 7.0), y = 5.5, w = 2.25, head = c("R1  WCPFC only", "R2  Overlap area", "R3  EPO only"), body = c("Fleets W and T", "Fleets OW and OI", "Fleet E")),
                data.frame(x = c(0.6, 6.5, 6.5, 0.6), y = c(3.2, 3.2, 0.6, 0.6), w = 2.9,
                           head = c("Operating model", "Observations", "Estimation method", "Management and fishing"),
                           body = c("Survival, recruitment and catch", "Reported catch and abundance indices", "Age-structured population update", "HCR, TAC, allocation, catch")))
 band <- 0.42                                         # 方框顶部灰条的高度 | height of the grey band on top of each box
 arrows <- data.frame(x = c(3.5, 7.95, 6.5, 2.05), y = c(3.7, 3.2, 1.1, 1.6), xend = c(6.5, 7.95, 3.5, 2.05), yend = c(3.7, 1.6, 1.1, 3.2))
 links <- data.frame(x = c(3.05, 6.15), xend = c(3.9, 7.0), y = 5.85)          # 区域之间的鱼群移动 | movement between regions
-tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S2"))   # 实施因子 | implementation factors
+tags <- data.frame(x = c(3.475, 6.575, 4.3, 7.4, 1.2, 5.0), y = c(6.2, 6.2, 6.78, 6.78, 6.78, 4.02), label = c("S3", "S3", "S1", "S4", "S4", "S2"))   # 实施因子 | implementation factors
 notes <- data.frame(x = c(5, 8.1, 5, 2.2), y = c(3.47, 2.4, 0.85, 2.4), label = c("Catch and indices", "Reported catch\nand indices", "Estimated stock status", "Removals"), hjust = c(0.5, 0, 0.5, 0))
 p2ab <- ggplot() +
   geom_rect(data = cards, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + 1), fill = "white", colour = "black", linewidth = 0.45) +
@@ -250,15 +251,19 @@ for (fig in c("Fig3", "FigS1")) {
 }
 
 # ================================================================ 图 4 | Figure 4
-# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）| effects of the implementation factors in the reference case,
-# with the random error of step 12
+# 参考配置下实施因子对 SB/SB_F=0 与渔获的效应，含随机误差（12）与 T 船队容量增长（11）
+# effects of the implementation factors in the reference case, with the random error of step 12 and the growth of fleet T of step 11
 marg <- read_csv(file.path(OUT, "08_analysis", "marginal.csv"), show_col_types = FALSE) |> filter(config_id == "reference") |>
   select(mp, contrast, metric, estimate, mcse)
 random_error <- read_csv(file.path(OUT, "12_random_error", "effects.csv"), show_col_types = FALSE) |> filter(level == "random_error") |>
   transmute(mp, contrast = "random_error", metric, estimate, mcse)
+# T 船队一行：E 不变、T 每年 +3%，相对两支船队都不变 | the row for fleet T: E constant and T +3% per year, against both constant
+fleet_T <- read_csv(file.path(OUT, "11_external_catch", "reference", "marginal_effects.csv"), show_col_types = FALSE) |>
+  filter(E_level == 0, T_level == 1) |> transmute(mp = MP_LONG[match(mp, MP)], contrast = "T+", metric, estimate = effect, mcse)
 factor_rows <- c("S1+" = "S1 Choice of applicable measures", "S2-" = "S2 Under-reporting", "S2+" = "S2 Over-reporting", "random_error" = "S2 Random error",
-                 "S3+" = "S3 Time-varying movement", "S4+" = "S4 Catch outside the MP\n(fleet E capacity +3% per year)")
-effects4 <- bind_rows(marg, random_error) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
+                 "S3+" = "S3 Time-varying movement", "S4+" = "S4 Catch outside the MP\n(fleet E capacity +3% per year)",
+                 "T+" = "S4 Catch outside the MP\n(fleet T capacity +3% per year)")
+effects4 <- bind_rows(marg, random_error, fleet_T) |> filter(contrast %in% names(factor_rows), metric %in% c("mean_D", "relative_catch")) |>
   mutate(row = match(contrast, names(factor_rows)), mp = MP[match(mp, MP_LONG)], estimate = 100 * estimate, mcse = 100 * mcse)
 p4 <- list()
 for (j in 1:2) {
@@ -266,20 +271,20 @@ for (j in 1:2) {
   df$y <- df$row + (as.integer(factor(df$mp, MP)) - 2.5) * 0.19       # 一行内四个 MP 上下错开 | the four MPs offset within a row
   # 由零到符号的线段、符号与 ±1.96 MCSE | a line from zero to the symbol, the symbol and ±1.96 MCSE
   p4[[j]] <- ggplot(df) +
-    annotate("rect", xmin = -Inf, xmax = Inf, ymin = seq(1, 6, 2) - 0.46, ymax = seq(1, 6, 2) + 0.46, fill = BAND) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = seq(1, 7, 2) - 0.46, ymax = seq(1, 7, 2) + 0.46, fill = BAND) +
     geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.4) +
     geom_segment(aes(x = 0, xend = estimate, y = y, yend = y, colour = mp), linewidth = 0.75, lineend = "butt") +
     geom_errorbar(aes(xmin = estimate - 1.96 * mcse, xmax = estimate + 1.96 * mcse, y = y, colour = mp), orientation = "y", width = 0.08, linewidth = 0.4) +
     geom_point(aes(estimate, y, colour = mp, shape = mp), size = 1.7) +
     scale_colour_manual(values = MP_COL) + scale_shape_manual(values = MP_SHAPE) +
-    scale_y_reverse(breaks = 1:6, labels = if (j == 1) factor_rows else NULL, limits = c(6.5, 0.5), expand = c(0, 0)) +
+    scale_y_reverse(breaks = 1:7, labels = if (j == 1) factor_rows else NULL, limits = c(7.5, 0.5), expand = c(0, 0)) +
     labs(x = c("Change (percentage points)", "Change (% of the total catch in<br>the final year of the history)")[j], y = NULL, tag = c("a)", "b)")[j]) +
     geom_blank(data = data.frame(lab = "x"), inherit.aes = FALSE) + facet_wrap(~lab, labeller = as_labeller(c(x = c(SB, "Catch")[j]))) +
     theme_paper + theme(axis.ticks.y = element_blank())
 }
 fig4 <- (p4[[1]] | p4[[2]]) / legends$MP + plot_layout(heights = c(1, 0.05))
-ggsave(file.path(FIG, "Fig4_factor_effects.png"), fig4, width = 7.2, height = 4.3, dpi = 450, device = ragg::agg_png, bg = "white")
-ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.3, device = cairo_pdf, bg = "white")
+ggsave(file.path(FIG, "Fig4_factor_effects.png"), fig4, width = 7.2, height = 4.9, dpi = 450, device = ragg::agg_png, bg = "white")
+ggsave(file.path(FIG, "Fig4_factor_effects.pdf"), fig4, width = 7.2, height = 4.9, device = cairo_pdf, bg = "white")
 write_csv(effects4 |> transmute(panel = ifelse(metric == "mean_D", "a", "b"), factor = contrast, mp, estimate, mcse), file.path(FIG, "Fig4_factor_effects_data.csv"))
 
 # ================================================================ 图 5 | Figure 5
@@ -340,7 +345,7 @@ ext_rows <- data.frame(E_level = c(-1, 1, 0, 0, -1, 1), T_level = c(0, 0, -1, 1,
                        label = c("Fleet E, −3% per year", "Fleet E, +3% per year", "Fleet T, −3% per year", "Fleet T, +3% per year",
                                  "Both fleets, −3% per year", "Both fleets, +3% per year"))
 ext_rows$row <- seq_len(nrow(ext_rows))
-ext <- read_csv(file.path(OUT, "11_external_catch", "marginal_effects.csv"), show_col_types = FALSE) |> inner_join(ext_rows, by = c("E_level", "T_level")) |>
+ext <- read_csv(file.path(OUT, "11_external_catch", "reference", "marginal_effects.csv"), show_col_types = FALSE) |> inner_join(ext_rows, by = c("E_level", "T_level")) |>
   mutate(estimate = 100 * effect, mcse = 100 * mcse)
 p6 <- list()
 for (j in 1:3) {

@@ -13,9 +13,13 @@ for c in reference adult_M_0.24 adult_M_0.36 adult_M_0.54 steepness_0.65 steepne
          connectivity_0.5 connectivity_2 selectivity_2.5 selectivity_4.5 errors movement_information; do
   CONFIG=$c N_REP=300 Rscript R/07_experiment.R > output/07_$c.log &
 done; wait
-Rscript R/08_effects.R                    # effects, Supplementary Tables 9 and 15
+Rscript R/08_effects.R                    # effects, Supplementary Tables 9 and 16
 N_REP=300 Rscript R/09_fixed_shares.R     # fixed shares under MP-B
-N_REP=300 Rscript R/11_external_catch.R   # catch outside the scope of the MP
+for c in adult_M_0.24 adult_M_0.36 adult_M_0.54 steepness_0.65 steepness_0.95 \
+         connectivity_0.5 connectivity_2 selectivity_2.5 selectivity_4.5 errors movement_information; do
+  CONFIG=$c N_REP=300 Rscript R/11_external_catch.R > output/11_$c.log &
+done; wait                                # catch outside the scope of the MP in each configuration
+CONFIG=reference N_REP=300 Rscript R/11_external_catch.R   # reference case last; it also writes Supplementary Table 15
 N_REP=300 Rscript R/12_random_error.R     # random reporting error with a mean of zero
 N_REP=300 Rscript R/13_allocation_rules.R # three allocation rules under two scopes of the TAC
 Rscript R/14_figures.R                    # Figs 1–6 and Supplementary Figs 1–4

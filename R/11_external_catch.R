@@ -1,19 +1,21 @@
-# 11_external_catch.R — 补充实验：MP 范围外渔获，两侧对称（补充说明 7、图 6、补充表 14）
-# 11_external_catch.R — supplementary experiment: catch outside the MP's scope on both sides
-#                       (Supplementary Note 7, Fig. 6, Supplementary Table 14)
+# 11_external_catch.R — MP 范围外渔获实验，两个公约区对称（补充说明 7、图 4 的 T 船队一行、图 6、补充表 14 和 15）
+# 11_external_catch.R — the experiment on catch outside the MP, in both convention areas
+#                       (Supplementary Note 7, the fleet-T row of Fig. 4, Fig. 6, Supplementary Tables 14 and 15)
 #
-# WCPFC 的官方评估（WCPFC22-2025-21）对两支不受 MP 管理的渔业设了固定渔获：东太（重疊区以外，船队 E）
+# WCPFC 的官方评估（WCPFC22-2025-21）对两支不受 MP 管理的渔业设了固定渔获：东太（重叠区以外，船队 E）
 # 与中西太公约区赤道至 10°S 的延绳钓（这里加的船队 T，R1，历史渔获 = R1+R2 的 12%）。
-# 两支船队的容量各取每年 −3%、不变、+3%，3 × 3 全交叉 × S1–S3 的 12 个组合 × 4 个 MP。
+# 每个模型配置有五个水平：E 或 T 的容量每年 −3% 或 +3%（另一支不变），以及两支都不变。
+# 参考配置另加两支同时变化的四个组合，成为 3 × 3。各水平 × S1–S3 的 12 个组合 × 4 个 MP。
 # The WCPFC evaluation (WCPFC22-2025-21) holds two fisheries outside the MP at fixed catches: the EPO outside
 # the overlap area (fleet E) and the WCPFC longline fishery between the equator and 10°S (fleet T added here,
-# in R1, 12% of the historical R1+R2 catch). Each fleet's capacity changes by −3%, 0 or +3% per year;
-# 3 × 3 levels × 12 combinations of S1–S3 × 4 MPs.
-#   N_REP=20 Rscript R/11_external_catch.R     # 约 6 分钟 | about 6 min
-#   N_REP=300 Rscript R/11_external_catch.R    # 论文设置（约 20 分钟）| as in the Article (about 20 min)
+# in R1, 12% of the historical R1+R2 catch). Every model configuration has five levels: the capacity of fleet E
+# or of fleet T declines or grows by 3% per year while the other stays constant, or both stay constant. The
+# reference case adds the four combinations in which both change (3 × 3). Levels × 12 combinations of S1–S3 × 4 MPs.
+#   CONFIG=reference N_REP=20 Rscript R/11_external_catch.R     # 约 6 分钟 | about 6 min
+#   CONFIG=reference N_REP=300 Rscript R/11_external_catch.R    # 论文设置（约 20 分钟）| as in the Article (about 20 min)
+#   CONFIG=errors N_REP=300 Rscript R/11_external_catch.R       # 其余 11 个配置各运行一次 | once for each of the other 11 configurations
 
 if (!exists("N_REP")) N_REP <- as.integer(Sys.getenv("N_REP", "20"))
-CONFIG <- "reference"
 source("R/00_settings.R")
 source("R/03_parameters.R"); source("R/04_initialise.R")
 
@@ -54,8 +56,14 @@ for (r in seq_len(N_REP)) {
 x1 <- hcr_points[1, 1]; y1 <- hcr_points[1, 2]; x2 <- hcr_points[2, 1]; y2 <- hcr_points[2, 2]
 x3 <- hcr_points[3, 1]; x4 <- hcr_points[4, 1]; y4 <- hcr_points[4, 2]
 cells <- design[design$S4 == 0, ]                 # 12 个组合（S4 由 E 的水平取代）| 12 cells (S4 replaced by E levels)
+# 容量水平（−1 = 每年 −3%，0 = 不变，+1 = 每年 +3%）：参考配置为 3 × 3，其余配置只取至多一支船队变化的五个水平
+# capacity levels (−1 = −3% per year, 0 = constant, +1 = +3% per year): 3 × 3 in the reference case, and in the
+# other configurations the five levels in which at most one fleet changes
+levels_ET <- expand.grid(E = -1:1, T = -1:1)      # E 变化最快 | E varies fastest
+if (CONFIG != "reference") levels_ET <- levels_ET[levels_ET$E == 0 | levels_ET$T == 0, ]
 rows <- list()
-for (lev_T in -1:1) for (lev_E in -1:1) {         # E 变化最快 | E varies fastest
+for (li in seq_len(nrow(levels_ET))) {
+  lev_E <- levels_ET$E[li]; lev_T <- levels_ET$T[li]
   for (gi in seq_len(nrow(cells))) {
     cell <- cells[gi, ]; S1 <- cell$S1 == 1; S2 <- cell$S2; S3 <- cell$S3 == 1
     bias_centre <- abs(misreporting) * S2
@@ -188,7 +196,11 @@ for (lev_T in -1:1) for (lev_E in -1:1) {         # E 变化最快 | E varies fa
           tf <- if (parent[["W"]] > 0) catch[["T"]] / parent[["W"]] else 0
           reported5 <- setNames(c(reported[[1]] * (1 - tf), as.numeric(reported[2:4]), reported[[1]] * tf), xfleets)
           # 估计方法（与 06 相同，只看分区渔获）| estimation method (as step 06; regional catches only)
-          Nm_e <- t(movement) %*% est
+          em_enso <- if (estimation_movement == "observed") enso else 0
+          Pe <- movement
+          Pe[1, 2] <- Pe[1, 2] + movement_shift[1] * em_enso; Pe[1, 1] <- Pe[1, 1] - movement_shift[1] * em_enso
+          Pe[2, 3] <- Pe[2, 3] + movement_shift[2] * em_enso; Pe[2, 2] <- Pe[2, 2] - movement_shift[2] * em_enso
+          Nm_e <- t(Pe) %*% est
           VB_pred <- pmax(as.numeric(Nm_e %*% (sel * w)), 1e-12)
           filtered <- Nm_e * exp(index_gain * log(pmax(index, 1e-12) / VB_pred))
           SB_e <- as.numeric(filtered %*% (mat * w))
@@ -274,11 +286,12 @@ for (lev_T in -1:1) for (lev_E in -1:1) {         # E 变化最快 | E varies fa
 metrics <- bind_rows(rows)
 
 # ---- 4. 保存 | save ----
-dest <- file.path(OUT, "11_external_catch"); dir.create(dest, showWarnings = FALSE)
+dest <- file.path(OUT, "11_external_catch", CONFIG); dir.create(dest, recursive = TRUE, showWarnings = FALSE)
 con <- gzfile(file.path(dest, "replicate_metrics.csv.gz"), "wt"); write.csv(metrics, con, row.names = FALSE, na = ""); close(con)
 
-# ---- 5. 效应：相对两支船队都不变，同一组合、MP、重复内配对（补充表 14、图 6）----
-# ---- 5. effects relative to both fleets constant, paired within cell, MP and replicate (Supplementary Table 14, Fig. 6) ----
+# ---- 5. 效应：相对两支船队都不变，同一组合、MP、重复内配对（补充表 14、图 4 的 T 船队一行、图 6）----
+# ---- 5. effects relative to both fleets constant, paired within cell, MP and replicate
+#         (Supplementary Table 14, the fleet-T row of Fig. 4, Fig. 6) ----
 ref <- metrics |> filter(E_level == 0, T_level == 0) |>
   select(case_id, mp, rep, D0 = mean_D, MP0 = relative_catch_MP_fleets, C0 = relative_catch, AE0 = mae_target)
 eff <- metrics |> filter(E_level != 0 | T_level != 0) |> inner_join(ref, by = c("case_id", "mp", "rep")) |>
@@ -295,4 +308,20 @@ print(as.data.frame(eff |> filter(metric == "mean_D", E_level == 0 | T_level == 
   mutate(points = round(100 * effect, 2), level = paste0("E", E_level, " T", T_level)) |>
   select(level, mp, points) |> pivot_wider(names_from = mp, values_from = points)))
 cat("trajectories ever below the 20% limit reference point:", sum(metrics$P_ever_LRP), "of", nrow(metrics), "\n")
+
+# ---- 6. 补充表 15：已运行的各配置下 SB/SB_F=0 的变化（百分点）----
+# ---- 6. Supplementary Table 15: change in SB/SB_F=0 (percentage points) in the configurations run so far ----
+table15 <- list()
+for (id in CONFIGS$config_id) {
+  file15 <- file.path(OUT, "11_external_catch", id, "marginal_effects.csv")
+  if (!file.exists(file15)) next
+  table15[[id]] <- read.csv(file15) |> filter(metric == "mean_D", xor(E_level != 0, T_level != 0)) |>
+    mutate(config_id = id, points = round(100 * effect, 2),
+           level = paste0("fleet_", ifelse(E_level != 0, "E", "T"), ifelse(E_level + T_level < 0, "_minus_3", "_plus_3"))) |>
+    select(config_id, mp, level, points)
+}
+table15 <- bind_rows(table15) |> pivot_wider(names_from = level, values_from = points) |>
+  select(config_id, mp, fleet_E_minus_3, fleet_E_plus_3, fleet_T_minus_3, fleet_T_plus_3)
+write.csv(table15, file.path(OUT, "11_external_catch", "supplementary_table_15.csv"), row.names = FALSE)
+print(as.data.frame(table15 |> filter(config_id == CONFIG)))
 cat("11 done:", dest, "\n")
