@@ -43,14 +43,18 @@ if (!exists("N_REP"))  N_REP  <- as.integer(Sys.getenv("N_REP", "2"))   # 论文
 stopifnot(CONFIG %in% CONFIGS$config_id, N_REP >= 1)
 cfg <- CONFIGS[CONFIGS$config_id == CONFIG, ]
 
-# ---- 6. 析因设计：2 × 3 × 2 × 2 = 24 个情景 | factorial design: 2 × 3 × 2 × 2 = 24 scenarios ----
+# ---- 6. 析因设计：2 × 3 × 2 × 3 = 36 个情景 | factorial design: 2 × 3 × 2 × 3 = 36 scenarios ----
 # S1 选择适用措施（0/1）；S2 重疊区渔获的上报（−1 少报、0 准确、+1 多报）；S3 时变移动（0/1）；
-# S4 MP 范围外渔获，即 E 船队容量增长（0/1）
+# S4 MP 范围外渔获：off = E、T 两支船队容量不变，E = E 船队容量每年 +3%，T = T 船队容量每年 +3%
 # S1 choice of applicable measures (0/1); S2 reporting of overlap catch (−1 under-reporting, 0 accurate, +1 over-reporting);
-# S3 time-varying movement (0/1); S4 catch outside the MP, as growth of fleet-E capacity (0/1)
-design <- expand.grid(S4 = 0:1, S3 = 0:1, S2 = -1:1, S1 = 0:1)
-design <- data.frame(case_id = sprintf("C%02d", 1:24), S1 = design$S1, S2 = design$S2, S3 = design$S3, S4 = design$S4)
-# C05 = 全部因子关闭的情景（S1–S4 全关）；C23 = 三个重叠区过程同时开启的情景（S1 开、多报、S3 开）
-# C05 = the scenario with all factors off (S1–S4 off); C23 = the three overlap-area processes together (S1 on, over-reporting, S3 on)
+# S3 time-varying movement (0/1); S4 catch outside the MP: off = constant capacity of fleets E and T, E = capacity of
+# fleet E +3% per year, T = capacity of fleet T +3% per year
+design <- expand.grid(S4 = c("off", "E", "T"), S3 = 0:1, S2 = -1:1, S1 = 0:1, stringsAsFactors = FALSE)
+# E_level、T_level：两支船队容量的年变化，以 3% 为单位（06 使用；11 另加 −1 的水平）
+# E_level, T_level: annual change in the capacity of the two fleets in units of 3% (used in step 06; step 11 adds levels of −1)
+design <- data.frame(case_id = sprintf("C%02d", 1:36), S1 = design$S1, S2 = design$S2, S3 = design$S3, S4 = design$S4,
+                     E_level = as.numeric(design$S4 == "E"), T_level = as.numeric(design$S4 == "T"))
+# C07 = 全部因子关闭的情景（S1–S4 全关）；C34 = 三个重叠区过程同时开启的情景（S1 开、多报、S3 开、S4 关）
+# C07 = the scenario with all factors off (S1–S4 off); C34 = the three overlap-area processes together (S1 on, over-reporting, S3 on, S4 off)
 
 cat("00 settings: CONFIG =", CONFIG, "| N_REP =", N_REP, "| seed =", SEED, "\n")

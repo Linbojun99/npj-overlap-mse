@@ -18,21 +18,25 @@ draws <- vector("list", N_REP)
 for (r in seq_len(N_REP)) {
   draws[[r]] <- list(
     recruitment_z    = rnorm(n_all),                                   # 补充偏差 | recruitment deviations
-    catch_z          = matrix(rnorm(n_all * 4), n_all, 4),             # 渔获观测误差 | catch observation errors
+    catch_z          = matrix(rnorm(n_all * 4), n_all, 4),             # 渔获观测误差，四组各一列 | catch observation errors, one column per group
     index_z          = matrix(rnorm(n_all * 3), n_all, 3),             # 指数误差 | index errors
-    implementation_z = matrix(rnorm(n_proj * 4), n_proj, 4),           # 实施误差 | implementation errors
+    implementation_z = matrix(rnorm(n_proj * 4), n_proj, 4),           # 实施误差，四组各一列 | implementation errors, one column per group
     enso_u           = runif(n_proj),                                  # S3 环境状态 | S3 environmental state
     measure_change_u = matrix(runif(n_proj * n_segments), n_proj, n_segments),  # S1 更换措施 | S1 changes
     reporting_u      = runif(n_all))                                   # S2 上报误差的大小 | size of the S2 reporting error
 }
 
 # ---- 2. 每个重复跑 30 年历史 | run the 30-year history for each replicate ----
+# 历史阶段 W 与 T 的 F 之比不变，种群与观测按四组计算；WT 组的上报渔获再按容量比例 t_fraction 分给 W 与 T。
+# In the history the ratio of the fishing mortalities of fleets W and T is constant, so the population and the
+# observations are calculated for the four groups, and the reported catch of group WT is then divided between fleets
+# W and T by the fraction of capacity t_fraction.
 init <- vector("list", N_REP)
 for (r in seq_len(N_REP)) {
   d <- draws[[r]]
   N <- N_start; est <- N_start; U <- N0                 # 真实、估计、未捕捞配对种群 | true, estimated, paired unfished
   U_history <- rep(SB0, unfished_window)                # 未捕捞产卵潜力的记录 | record of unfished spawning potential
-  catch_hist <- matrix(0, n_hist, 4, dimnames = list(NULL, fleets))
+  catch_hist <- matrix(0, n_hist, 5, dimnames = list(NULL, fleets))
   est_D <- true_D <- numeric(n_hist)
   for (yr in seq_len(n_hist)) {
     rmult <- exp(sigma_R * d$recruitment_z[yr] - .5 * sigma_R^2)       # 补充乘子（参考配置 = 1）| recruitment multiplier
@@ -41,12 +45,12 @@ for (r in seq_len(N_REP)) {
     Fy <- q * history_effort[yr, ]
     Nm <- t(movement) %*% N
     SB <- as.numeric(Nm %*% (mat * w)); VB <- as.numeric(Nm %*% (sel * w))
-    F_area <- c(sum(Fy[fleet_area == 1]), sum(Fy[fleet_area == 2]), sum(Fy[fleet_area == 3]))
+    F_area <- c(sum(Fy[group_area == 1]), sum(Fy[group_area == 2]), sum(Fy[group_area == 3]))
     Z <- outer(F_area, sel) + Mmat
     g <- c(sum(sel / Z[1, ] * (-expm1(-Z[1, ])) * Nm[1, ] * w),
            sum(sel / Z[2, ] * (-expm1(-Z[2, ])) * Nm[2, ] * w),
            sum(sel / Z[3, ] * (-expm1(-Z[3, ])) * Nm[3, ] * w))
-    catch <- setNames(Fy * g[fleet_area], fleets)
+    catch <- setNames(Fy * g[group_area], groups)
     rec <- 4 * h * R0 * sum(SB) / (SB0 * (1 - h) + sum(SB) * (5 * h - 1)) * rmult
     surv <- Nm * exp(-Z)
     N <- matrix(0, 3, A); N[, 2:A] <- surv[, 1:(A - 1)]; N[, A] <- N[, A] + surv[, A]; N[, 1] <- rec * recruit_share
@@ -60,7 +64,7 @@ for (r in seq_len(N_REP)) {
     # -- 观测：渔获与按可捕生物量的指数 | observations: catch and a biomass index --
     obs_catch <- catch * exp(sigma_catch * d$catch_z[yr, ] - .5 * sigma_catch^2)
     index <- VB * exp(sigma_index * d$index_z[yr, ] - .5 * sigma_index^2)
-    area_catch <- c(sum(obs_catch[fleet_area == 1]), sum(obs_catch[fleet_area == 2]), sum(obs_catch[fleet_area == 3]))
+    area_catch <- c(sum(obs_catch[group_area == 1]), sum(obs_catch[group_area == 2]), sum(obs_catch[group_area == 3]))
     # -- 估计方法：用指数修正上年估计，再按报告渔获反推 F 并推进一年 --
     # -- estimation method: correct last year's estimate with the index, back-calculate F from reported catch, project one year --
     Nm_e <- t(movement) %*% est
@@ -84,19 +88,19 @@ for (r in seq_len(N_REP)) {
     true_D[yr] <- sum(SB) / mean(tail(U_history, unfished_window))   # 真实耗竭 | true depletion
     U_history <- c(U_history, sum(SBu))
     est_D[yr] <- sum(SB_e) / SB0                                       # 估计耗竭（固定 SB0）| estimated depletion (fixed SB0)
-    catch_hist[yr, ] <- obs_catch
+    catch_hist[yr, ] <- c(obs_catch[[1]] * (1 - t_fraction), obs_catch[2:4], obs_catch[[1]] * t_fraction)   # W, OW, OI, E, T
   }
   si <- match(state_reference_years, history_years); ci <- match(catch_reference_years, history_years)
   init[[r]] <- list(
     N = N, U = U, est = est, U_history = tail(U_history, unfished_window),
     state_reference = mean(est_D[si]),                                   # HCR 状态分母 | HCR status denominator
     true_state_reference = mean(true_D[si]),                             # 目标 = 0.96 × 此值 | target = 0.96 × this
-    catch_reference = mean(rowSums(catch_hist[ci, c("W", "OW"), drop = FALSE])),
+    catch_reference = mean(rowSums(catch_hist[ci, c("W", "OW"), drop = FALSE])),   # 只计 W、OW | fleets W and OW only
     change_base_catch = sum(catch_hist[n_hist, c("W", "OW")]),
     last_total_catch = sum(catch_hist[n_hist, ]),                        # 渔获的相对尺度 | scale of relative catch
     initial_true_D = mean(tail(true_D, cycle)),
     catch_history = tail(catch_hist, cycle), depletion_history = tail(est_D, cycle),
-    true_D = true_D, est_D = est_D, catch_all = catch_hist)            # 30 年观测渔获（11 用）| all 30 years (used in step 11)
+    true_D = true_D, est_D = est_D)
 }
 
 # ---- 3. 看第 1 个重复 | look at replicate 1 ----

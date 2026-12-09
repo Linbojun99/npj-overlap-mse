@@ -2,18 +2,19 @@
 # 06_closed_loop.R — 20-year closed-loop projection: HCR → allocation → implementation → population
 #                    → observation → estimation
 #
-# 单独运行时：情景 C05（S1–S4 全关），四个候选 MP，逐年打印第 1 个重复。
-# Run on its own: scenario C05 (all factors off), four candidate MPs, replicate 1 printed year by year.
-# 07 会把 RUN_CELLS 设为全部 24 个情景再 source 本文件；09、12 与 13 也用本文件，只改下面第 0 节的开关。
-# Step 07 sets RUN_CELLS to all 24 scenarios and sources this file; steps 09, 12 and 13 also use it and change
-# only the switches of section 0 below.
+# 单独运行时：情景 C07（S1–S4 全关），四个候选 MP，逐年打印第 1 个重复。
+# Run on its own: scenario C07 (all factors off), four candidate MPs, replicate 1 printed year by year.
+# 07 会把 RUN_CELLS 设为全部 36 个情景再 source 本文件；09、12 与 13 也用本文件，只改下面第 0 节的开关；
+# 11 在情景表中加入 S4 的补充水平后运行本文件。
+# Step 07 sets RUN_CELLS to all 36 scenarios and sources this file; steps 09, 12 and 13 also use it and change
+# only the switches of section 0 below; step 11 adds the supplementary levels of S4 to the design and runs this file.
 #
 # 管理者只看到观测与估计，从不读取真实种群 | the manager sees observations and estimates only, never the true population
 
 if (!exists("init")) source("R/05_history.R")
 
 # ---- 0. 本次运行的选择（可在 source 之前覆盖）| choices for this run (override before sourcing) ----
-if (!exists("RUN_CELLS"))    RUN_CELLS <- "C05"          # 情景 | scenarios
+if (!exists("RUN_CELLS"))    RUN_CELLS <- "C07"          # 情景 | scenarios
 if (!exists("RUN_MPS"))      RUN_MPS <- mps              # 候选 MP | candidate MPs
 if (!exists("FIXED_SHARES")) FIXED_SHARES <- FALSE       # TRUE = MP-B 的固定份额（补充实验，见 09）| fixed shares under MP-B (step 09)
 if (!exists("RANDOM_ERROR")) RANDOM_ERROR <- FALSE   # TRUE = 重疊区上报渔获的随机误差，均值为零（补充实验，见 12）| random reporting error with a mean of zero (step 12)
@@ -30,7 +31,8 @@ x3 <- hcr_points[3, 1]; x4 <- hcr_points[4, 1]; y4 <- hcr_points[4, 2]   # (1.29
 rows <- list(); traj <- list(); diag_rows <- list()
 for (cell_id in RUN_CELLS) {
   cell <- design[design$case_id == cell_id, ]
-  S1 <- cell$S1 == 1; S2 <- cell$S2; S3 <- cell$S3 == 1; S4 <- cell$S4 == 1
+  S1 <- cell$S1 == 1; S2 <- cell$S2; S3 <- cell$S3 == 1
+  lev_E <- cell$E_level; lev_T <- cell$T_level           # S4：E、T 容量的年变化（−1、0、+1，单位 3%）| S4: annual change in the capacity of fleets E and T (−1, 0, +1, in units of 3%)
   bias_centre <- abs(misreporting) * S2                  # S2：−0.25、0 或 +0.25 | S2: −0.25, 0 or +0.25
   for (mp in RUN_MPS) {
     mp_i <- match(mp, mps)                               # 1 = MP-A, 2 = MP-B, 3 = MP-C, 4 = MP-D
@@ -43,13 +45,14 @@ for (cell_id in RUN_CELLS) {
       recent_catch <- i0$catch_history; recent_D <- i0$depletion_history   # 最近 3 年 | last 3 years
       # 重疊区容量分为 60 段：40 段适用 WCPFC 措施，20 段适用 IATTC 措施（容量 0.2 : 0.1）
       # 60 segments of capacity in the overlap area: 40 under WCPFC and 20 under IATTC measures (capacity 0.2 : 0.1)
-      nW <- round(n_segments * effort_end[["OW"]] / sum(effort_end[c("OW", "OI")]))
+      nW <- round(n_segments * capacity_end[["OW"]] / sum(capacity_end[c("OW", "OI")]))
       seg_measure <- c(rep("W", nW), rep("I", n_segments - nW))
-      seg_capacity <- rep(sum(effort_end[c("OW", "OI")]) / n_segments, n_segments)
+      seg_capacity <- rep(sum(capacity_end[c("OW", "OI")]) / n_segments, n_segments)
       seg_last <- rep(-min_measure_years, n_segments)               # 上次更换的年份 | year of last change
-      external_capacity <- effort_end[["E"]]
+      external_capacity <- capacity_end[["E"]]                       # E 船队的容量 | capacity of fleet E
+      tropical_capacity <- capacity_end[["T"]]                       # T 船队的容量 | capacity of fleet T
       tac <- i0$change_base_catch; first_tac <- tac                  # 第一次变化的比较基数 | base of the first change
-      targets <- setNames(rep(Inf, 4), fleets)                       # Inf = 不受配额约束 | Inf = no quota
+      targets <- setNames(rep(Inf, 5), fleets)                       # Inf = 不受配额约束 | Inf = no quota
       enso <- 0; n_changes <- 0L; deduction <- 0
       p_WI <- 0; p_IW <- 0
       # 固定份额（09、13）：历史最后 3 年上报渔获的份额。HISTORY_ERROR 时，这 3 年 OW、OI 的渔获先乘 (1 + b)，
@@ -67,11 +70,12 @@ for (cell_id in RUN_CELLS) {
       yv <- list()                                                   # 逐年记录 | annual record
       for (y in seq_len(n_proj)) {
         k <- n_hist + y; q <- q_end * effort_creep^y
-        # ---- 2. 环境状态（S3）与 E 容量增长（S4）| environmental state (S3) and E-capacity growth (S4) ----
+        # ---- 2. 环境状态（S3）与 E、T 容量的变化（S4）| environmental state (S3) and change in the capacity of fleets E and T (S4) ----
         if (S3) enso <- c(-1, 0, 1)[which(d$enso_u[y] <= cumsum(env_transition[match(enso, -1:1), ]))[1]]
-        if (S4) external_capacity <- external_capacity * (1 + epo_growth)
-        capacity <- c(W = effort_end[["W"]], OW = sum(seg_capacity[seg_measure == "W"]),
-                      OI = sum(seg_capacity[seg_measure == "I"]), E = external_capacity)
+        external_capacity <- external_capacity * (1 + lev_E * capacity_growth)
+        tropical_capacity <- tropical_capacity * (1 + lev_T * capacity_growth)
+        capacity <- c(W = capacity_end[["W"]], OW = sum(seg_capacity[seg_measure == "W"]),
+                      OI = sum(seg_capacity[seg_measure == "I"]), E = external_capacity, T = tropical_capacity)
         cap <- if (mp_i == 4) overlap_effort_cap else Inf             # MP-D 重疊区努力量上限 | MP-D cap
         ch_WI <- 0L; ch_IW <- 0L
         decision_year <- (y - 1) %% cycle == 0                       # 第 1、4、7…19 年设定 TAC | the TAC is set in years 1, 4, …, 19
@@ -90,18 +94,18 @@ for (cell_id in RUN_CELLS) {
           tac <- min(upper_lim, max(lower_lim, hcr_tac))
           cl_lower <- hcr_tac < lower_lim; cl_upper <- hcr_tac > upper_lim
           # ---- 5. 四个 MP 的配额分配 | allocation under the four MPs ----
-          targets <- setNames(rep(Inf, 4), fleets); deduction <- 0
+          targets <- setNames(rep(Inf, 5), fleets); deduction <- 0
           if (mp_i == 2) {
-            # MP-B：一个 TAC 覆盖四支船队，按最近 3 年上报渔获的份额分配 | one TAC for all four fleets, by the shares of the catch reported over the last 3 years
+            # MP-B：一个 TAC 覆盖五支船队，按最近 3 年上报渔获的份额分配 | one TAC for all five fleets, by the shares of the catch reported over the last 3 years
             if (FIXED_SHARES) {
-              targets <- tac / sum(share_ref[c("W", "OW")]) * fixed_shares
+              targets <- tac / managed_share * fixed_shares
             } else {
               obs_sh <- colSums(recent_catch)
               obs_sh <- if (sum(obs_sh) > 0) obs_sh / sum(obs_sh) else share_ref
               targets <- tac / managed_share * obs_sh
             }
           } else {
-            # MP-A、C、D：TAC 只给 W 和 OW，按平衡渔获的份额 | TAC for W and OW only, by the shares of equilibrium catch
+            # MP-A、C、D：TAC 只给 W 和 OW，按平衡渔获的份额；OI、E、T 没有配额 | TAC for fleets W and OW only, by the shares of equilibrium catch; fleets OI, E and T have no quota
             targets[c("W", "OW")] <- tac * share_ref[c("W", "OW")] / managed_share
             if (mp_i == 1 && SHARES_W_OW != "equilibrium") {
               # 补充实验（13）：W、OW 的份额改用固定份额，或最近 3 年上报渔获的份额；两者之和归一
@@ -111,9 +115,9 @@ for (cell_id in RUN_CELLS) {
               targets[c("W", "OW")] <- tac * s_w_ow / sum(s_w_ow)
             }
             if (mp_i == 3) {
-              # MP-C：OI+E 上报渔获超出假设水平的部分，从 W、OW 配额中扣除 | deduct OI+E catch above the assumed level
-              external <- mean(rowSums(recent_catch[, c("OI", "E"), drop = FALSE]))
-              deduction <- max(0, external - previous_tac / managed_share * sum(share_ref[c("OI", "E")]))
+              # MP-C：OI、E、T 上报渔获超过基准（与 TAC 成比例）的部分，从 W、OW 配额中扣除 | deduct from the quotas of fleets W and OW the amount by which the reported catch of fleets OI, E and T exceeds the benchmark, which is proportional to the TAC
+              external <- mean(rowSums(recent_catch[, c("OI", "E", "T"), drop = FALSE]))
+              deduction <- max(0, external - previous_tac / managed_share * sum(share_ref[c("OI", "E", "T")]))
               total <- sum(targets[c("W", "OW")]); deduction <- min(deduction, total)
               targets[c("W", "OW")] <- if (total > 0) targets[c("W", "OW")] * (1 - deduction / total) else 0
             }
@@ -126,8 +130,8 @@ for (cell_id in RUN_CELLS) {
           Nm_p <- t(movement) %*% est
           available <- capacity; ov <- sum(available[c("OW", "OI")])
           if (ov > cap) available[c("OW", "OI")] <- available[c("OW", "OI")] * cap / ov
-          Fp <- setNames(numeric(4), fleets)
-          for (a in 1:3) {     # 解 Baranov：配额与容量同时约束 | solve Baranov under quota and capacity
+          Fp <- setNames(numeric(5), fleets)
+          for (a in 1:3) {     # 解 Baranov：配额与容量同时约束；R1 中 W 与 T 联合求解 | solve Baranov under quota and capacity; W and T jointly in R1
             j <- which(fleet_area == a); Fcap <- q * available[j]; Tj <- targets[j]; Na <- Nm_p[a, ]
             if (sum(Fcap) == 0 || sum(Na * w) == 0 || all(Tj == 0)) { Fp[j] <- Fcap * 0; next }
             req <- function(x) { Zx <- M + x * sel; pmin(Fcap, Tj / sum(sel / Zx * (-expm1(-Zx)) * Na * w)) }
@@ -151,8 +155,8 @@ for (cell_id in RUN_CELLS) {
             if (any(ch)) { seg_measure[ch] <- ifelse(old[ch] == "W", "I", "W"); seg_last[ch] <- as.integer(y) }
             ch_WI <- sum(ch & old == "W"); ch_IW <- sum(ch & old == "I")
             n_changes <- n_changes + ch_WI + ch_IW
-            capacity <- c(W = effort_end[["W"]], OW = sum(seg_capacity[seg_measure == "W"]),
-                          OI = sum(seg_capacity[seg_measure == "I"]), E = external_capacity)
+            capacity <- c(W = capacity_end[["W"]], OW = sum(seg_capacity[seg_measure == "W"]),
+                          OI = sum(seg_capacity[seg_measure == "I"]), E = external_capacity, T = tropical_capacity)
             if (mp_i == 2) {
               tot <- sum(targets[c("OW", "OI")]); den <- sum(capacity[c("OW", "OI")])
               targets[c("OW", "OI")] <- if (den > 0) tot * capacity[c("OW", "OI")] / den else 0
@@ -160,7 +164,8 @@ for (cell_id in RUN_CELLS) {
           }
         }
         # ---- 8. 实施：实际捕捞受配额与容量约束 | implementation: catch limited by quota and capacity ----
-        impl <- exp(sigma_impl * d$implementation_z[y, ] - .5 * sigma_impl^2)
+        # T 与 W 共用实施误差（按组）| fleet T shares the implementation error of fleet W (by group)
+        impl <- exp(sigma_impl * d$implementation_z[y, fleet_group] - .5 * sigma_impl^2)
         controlled <- is.finite(targets)
         attempted <- targets; attempted[controlled] <- targets[controlled] * impl[controlled]
         Py <- movement                                                    # 本年移动矩阵（S3）| this year's movement (S3)
@@ -169,7 +174,7 @@ for (cell_id in RUN_CELLS) {
         Nm <- t(Py) %*% N
         available <- capacity; ov <- sum(available[c("OW", "OI")])
         if (ov > cap) available[c("OW", "OI")] <- available[c("OW", "OI")] * cap / ov
-        Fy <- setNames(numeric(4), fleets)
+        Fy <- setNames(numeric(5), fleets)
         for (a in 1:3) {       # 同上的 Baranov 求解 | same Baranov solve as above
           j <- which(fleet_area == a); Fcap <- q * available[j]; Tj <- attempted[j]; Na <- Nm[a, ]
           if (sum(Fcap) == 0 || sum(Na * w) == 0 || all(Tj == 0)) { Fy[j] <- Fcap * 0; next }
@@ -199,14 +204,19 @@ for (cell_id in RUN_CELLS) {
         survu <- Um * exp(-Zu)
         U <- matrix(0, 3, A); U[, 2:A] <- survu[, 1:(A - 1)]; U[, A] <- U[, A] + survu[, A]; U[, 1] <- recu * recruit_share
         # ---- 10. 观测：S2 把重疊区上报渔获乘 (1 + b) | observation: S2 multiplies reported overlap catch by (1 + b) ----
+        # W 与 T 的渔获一并上报（WT 组），其余三支船队各自上报 | fleets W and T report together (group WT), the other three fleets each on their own
+        group_catch <- setNames(c(catch[["W"]] + catch[["T"]], as.numeric(catch[2:4])), groups)
         bias <- if (S2 != 0) bias_centre * (.5 + d$reporting_u[k]) else 0
         # 随机误差（12）：同一个 u 换成 3u − 2，b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375，在 −0.375 与 0.375 之间均匀分布
         # random error (step 12): the same u replaced by 3u − 2, so b = 0.25 × (0.5 + 3u − 2) = 0.75u − 0.375, uniform on ±0.375
         if (RANDOM_ERROR) bias <- abs(misreporting) * (.5 + (3 * d$reporting_u[k] - 2))
-        reported <- catch * exp(sigma_catch * d$catch_z[k, ] - .5 * sigma_catch^2)
-        reported[c("OW", "OI")] <- reported[c("OW", "OI")] * (1 + bias)
+        group_reported <- group_catch * exp(sigma_catch * d$catch_z[k, ] - .5 * sigma_catch^2)
+        group_reported[c("OW", "OI")] <- group_reported[c("OW", "OI")] * (1 + bias)
         index <- VB * exp(sigma_index * d$index_z[k, ] - .5 * sigma_index^2)
-        area_catch <- c(sum(reported[fleet_area == 1]), sum(reported[fleet_area == 2]), sum(reported[fleet_area == 3]))
+        area_catch <- c(sum(group_reported[group_area == 1]), sum(group_reported[group_area == 2]), sum(group_reported[group_area == 3]))
+        # WT 组的上报渔获按真实渔获的比例分给 W 与 T | the reported catch of group WT is divided between fleets W and T by true catch
+        t_part <- if (group_catch[["WT"]] > 0) catch[["T"]] / group_catch[["WT"]] else 0
+        reported <- setNames(c(group_reported[[1]] * (1 - t_part), as.numeric(group_reported[2:4]), group_reported[[1]] * t_part), fleets)
         # ---- 11. 估计方法（与历史阶段相同）| estimation method (as in the history) ----
         em_enso <- if (estimation_movement == "observed") enso else 0
         Pe <- movement
@@ -237,7 +247,7 @@ for (cell_id in RUN_CELLS) {
         D <- sum(SB) / mean(tail(U_history, unfished_window))           # 耗竭 = SB / 前 10 年未捕捞平均 | depletion
         U_history <- c(tail(U_history, unfished_window - 1), sum(SBu))
         C <- sum(catch); finite_sum <- sum(targets[controlled])
-        uncapped <- !controlled & !c(FALSE, is.finite(cap), is.finite(cap), FALSE)
+        uncapped <- !controlled & !c(FALSE, is.finite(cap), is.finite(cap), FALSE, FALSE)
         yv[[y]] <- list(
           year = y, D = D, D_true_fixed = sum(SB) / SB0, D_est = D_est, D_overlap = SB[2] / SBu[2],
           decision_year = decision_year, cl_lower = cl_lower, cl_upper = cl_upper, rs = rs,
@@ -268,8 +278,8 @@ for (cell_id in RUN_CELLS) {
         recovered <- if (length(hit)) c(1, hit[1] + 2) else c(0, n_proj)
       }
       # 配额被捕满的年份比例（只计配额为正的年份）| share of years with the quota fully caught (positive-quota years only)
-      full_caught <- rep(NA_real_, 4)
-      for (fi in 1:4) {
+      full_caught <- rep(NA_real_, 5)
+      for (fi in 1:5) {
         qa <- Af[e, fi]; act <- is.finite(qa) & qa > 0
         if (any(act)) full_caught[fi] <- mean(Cf[e, fi][act] >= qa[act] * (1 - 1e-6))
       }
@@ -304,8 +314,13 @@ for (cell_id in RUN_CELLS) {
         estimation_bias_fixed = mean(Dm - Dt), estimation_rmse_fixed = sqrt(mean((Dm - Dt)^2)),
         mean_denominator_gap = mean(De - Dt),
         quota_fully_caught_W = full_caught[1], quota_fully_caught_OW = full_caught[2],
-        quota_fully_caught_OI = full_caught[3], quota_fully_caught_E = full_caught[4],
-        S1 = cell$S1, S2 = cell$S2, S3 = cell$S3, S4 = cell$S4, om_scenario = cfg$biology)
+        quota_fully_caught_OI = full_caught[3], quota_fully_caught_E = full_caught[4], quota_fully_caught_T = full_caught[5],
+        catch_T = mean(Cf[e, 5]), catch_MP_fleets = mean(Cf[e, 1] + Cf[e, 2]),                 # MP 管理的 W+OW | W+OW managed through the MP
+        catch_outside_MP = mean(Cf[e, 3] + Cf[e, 4] + Cf[e, 5]),                                # 范围外 OI+E+T | outside the MP
+        relative_catch_T = mean(Cf[e, 5]) / i0$last_total_catch,
+        relative_catch_MP_fleets = mean(Cf[e, 1] + Cf[e, 2]) / i0$last_total_catch,
+        relative_catch_outside_MP = mean(Cf[e, 3] + Cf[e, 4] + Cf[e, 5]) / i0$last_total_catch,
+        S1 = cell$S1, S2 = cell$S2, S3 = cell$S3, S4 = cell$S4, E_level = lev_E, T_level = lev_T, om_scenario = cfg$biology)
       diag_max <- pmax(diag_max, c(max(sapply(yv, `[[`, "tac_violation")), max(sapply(yv, `[[`, "capacity_violation")),
                                    max(sapply(yv, `[[`, "cap_violation")), 0, max(sapply(yv, `[[`, "shortfall"))))
       # ---- 14. 保存第 1 个重复的轨迹（图 3）| keep replicate 1's trajectory (Fig. 3) ----
@@ -313,8 +328,9 @@ for (cell_id in RUN_CELLS) {
         case_id = cell_id, mp = mp, rep = r, year = seq_len(n_proj), D = Dv,
         target_D = target_D, decision_year = dec, relative_status = sapply(yv, `[[`, "rs"),
         hcr_tac = sapply(yv, `[[`, "hcr_tac"), tac = sapply(yv, `[[`, "tac"), C_total = Cv,
-        C_W = Cf[, 1], C_OW = Cf[, 2], C_OI = Cf[, 3], C_E = Cf[, 4],
+        C_W = Cf[, 1], C_OW = Cf[, 2], C_OI = Cf[, 3], C_E = Cf[, 4], C_T = Cf[, 5],
         attempted_TAC_W = Af[, 1], attempted_TAC_OW = Af[, 2], attempted_TAC_OI = Af[, 3], attempted_TAC_E = Af[, 4],
+        attempted_TAC_T = Af[, 5],
         last_total_catch = i0$last_total_catch)
     }
     diag_rows[[length(diag_rows) + 1]] <- data.frame(case_id = cell_id, mp = mp,
@@ -335,7 +351,7 @@ if (VERBOSE) {
     cat("\n====", mp, "| scenario", RUN_CELLS, "| replicate 1 ====\n")
     print(data.frame(year = tr$year, decision = tr$decision_year, rel_status = round(tr$relative_status, 3),
                      HCR_catch = round(tr$hcr_tac, 1), TAC = round(tr$tac, 1),
-                     W = round(tr$C_W, 1), OW = round(tr$C_OW, 1), OI = round(tr$C_OI, 1), E = round(tr$C_E, 1),
+                     W = round(tr$C_W, 1), OW = round(tr$C_OW, 1), OI = round(tr$C_OI, 1), E = round(tr$C_E, 1), T = round(tr$C_T, 1),
                      depletion = round(tr$D, 4)), row.names = FALSE)
   }
   png(file.path(OUT, "06_depletion_rep1.png"), width = 1400, height = 900, res = 200)

@@ -35,14 +35,27 @@ movement_shift <- k_conn * c(.04, .03)
 env_transition <- rbind(c(.4, .5, .1), c(.25, .5, .25), c(.1, .5, .4))   # 行 = 上一年状态 | rows = previous state
 estimation_movement <- cfg$estimation_movement          # mean：估计方法用平均移动 | mean: the EM uses mean movement
 
-# ---- 4. 四支船队 | four fleets ----
-# W：R1，WCPFC 措施；OW、OI：R2，分别适用 WCPFC、IATTC 措施；E：R3
-# W: R1 under WCPFC measures; OW and OI: R2 under WCPFC and IATTC measures; E: R3
-fleets <- c("W", "OW", "OI", "E")
-fleet_area <- c(1L, 2L, 2L, 3L)
-effort_end <- c(W = 1, OW = .2, OI = .1, E = .3)        # 历史末年的相对容量 | relative capacity at the end of the history
+# ---- 4. 五支船队 | five fleets ----
+# W、T：R1。W 为已通过的 MP 管理的渔业（10°S 以南）；T 为赤道至 10°S 的 WCPFC 延绳钓渔业，该 MP 不管理
+# OW、OI：R2，分别适用 WCPFC、IATTC 措施；E：R3
+# W and T: R1. W is the fisheries that the adopted MP manages (south of 10°S); T is the WCPFC longline fishery
+# between the equator and 10°S, which that MP does not manage
+# OW and OI: R2 under WCPFC and IATTC measures; E: R3
+fleets <- c("W", "OW", "OI", "E", "T")
+fleet_area <- c(1L, 2L, 2L, 3L, 1L)
+# W 与 T 同在 R1、选择性相同，渔获一并上报 WCPFC，因此容量、观测误差与实施误差按四组给出：WT（W 与 T 合计）、OW、OI、E
+# Fleets W and T fish R1 with the same selectivity and report their catch together to WCPFC, so capacity, observation
+# error and implementation error are given for four groups: WT (fleets W and T together), OW, OI and E
+groups <- c("WT", "OW", "OI", "E")
+group_area <- c(1L, 2L, 2L, 3L)
+fleet_group <- c(1L, 2L, 3L, 4L, 1L)                    # 每支船队所在的组 | group of each fleet
+effort_end <- c(WT = 1, OW = .2, OI = .1, E = .3)       # 历史末年各组的相对容量 | relative capacity of the groups at the end of the history
+# T 的历史渔获占 R1 与 R2 渔获的 12%（WCPFC22-2025-21 第 3 页）；04 由此推得 T 在 R1 容量中的比例（0.143）
+# The catch of fleet T is 12% of the catch of R1 and R2 in the history (WCPFC22-2025-21, p. 3); step 04 derives from it
+# the fraction of the capacity in R1 that belongs to fleet T (0.143)
+t_share <- .12
 effort_creep <- 1.01                                    # 可捕系数每年增长 1% | catchability growth 1% per year
-epo_growth <- .03                                       # S4：E 容量每年再增 3% | S4: E capacity grows a further 3% per year
+capacity_growth <- .03                                  # S4：E 或 T 的容量每年变化 3% | S4: the capacity of fleet E or of fleet T changes by 3% per year
 
 # ---- 5. 时间 | time ----
 n_hist <- 30L; n_proj <- 20L                            # 模拟历史 30 年，预测 20 年 | 30-year simulated history, 20-year projection
@@ -85,7 +98,7 @@ if (cfg$errors == "illustrative") {
 }
 
 # ---- 10. 四个候选 MP | four candidate MPs ----
-mps <- c("MP-A WCPFC TAC", "MP-B TAC for all four fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
+mps <- c("MP-A WCPFC TAC", "MP-B TAC for all five fleets", "MP-C TAC with deduction", "MP-D overlap effort limit")
 
 # ---- 11. 查看 | look ----
 print(data.frame(age, weight_t = w, maturity = round(mat, 4), M, selectivity = round(sel, 4)))
