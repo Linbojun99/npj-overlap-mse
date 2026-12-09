@@ -309,6 +309,20 @@ print(as.data.frame(eff |> filter(metric == "mean_D", E_level == 0 | T_level == 
   select(level, mp, points) |> pivot_wider(names_from = mp, values_from = points)))
 cat("trajectories ever below the 20% limit reference point:", sum(metrics$P_ever_LRP), "of", nrow(metrics), "\n")
 
+# 其他因子都关闭（S1、S2、S3 关）时各水平的效应：T 船队的渔获、W 与 OW 船队的渔获、总渔获和 SB/SB_F=0
+# （结果中“MP-B 与 MP-C 只能部分抵消”一段的 T 船队数值、补充说明 7）
+# effects of each level with the other factors off (S1, S2 and S3 off): catch of fleet T, catch of fleets W and OW,
+# total catch and SB/SB_F=0 (the values for fleet T in the Results paragraph on partial offsetting, Supplementary Note 7)
+off_ref <- metrics |> filter(S1 == 0, S2 == 0, S3 == 0, E_level == 0, T_level == 0) |>
+  select(mp, rep, D0 = mean_D, T0 = relative_catch_T, MP0 = relative_catch_MP_fleets, C0 = relative_catch)
+off_eff <- metrics |> filter(S1 == 0, S2 == 0, S3 == 0, E_level != 0 | T_level != 0) |> inner_join(off_ref, by = c("mp", "rep")) |>
+  group_by(mp = substr(mp, 1, 4), E_level, T_level) |>
+  summarise(mean_D = mean(mean_D - D0), relative_catch_T = mean(relative_catch_T - T0),
+            relative_catch_MP_fleets = mean(relative_catch_MP_fleets - MP0), relative_catch = mean(relative_catch - C0), .groups = "drop")
+write.csv(off_eff, file.path(dest, "effects_other_factors_off.csv"), row.names = FALSE)
+cat("\ngrowth of fleet T with the other factors off (percentage points; % of the total catch in the final year of the history):\n")
+print(as.data.frame(off_eff |> filter(E_level == 0, T_level == 1) |> mutate(across(mean_D:relative_catch, ~ round(100 * .x, 2)))))
+
 # ---- 6. 补充表 15：已运行的各配置下 SB/SB_F=0 的变化（百分点）----
 # ---- 6. Supplementary Table 15: change in SB/SB_F=0 (percentage points) in the configurations run so far ----
 table15 <- list()
