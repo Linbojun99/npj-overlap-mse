@@ -7,7 +7,7 @@
 # use navy, deep red, ochre, purple and green, and continuous scales use ColorBrewer palettes.
 # 图 1a 的 EEZ 外框为可选项：设定 EEZ_SHP 指向 Marine Regions EEZ v12（0–360 经度版）并安装 sf。
 # EEZ outlines in Fig. 1a are optional: set EEZ_SHP to the Marine Regions EEZ v12 shapefile (0–360 longitudes)
-# and install sf. 图 2a 的陆地取自 maps 包 | the land of Fig. 2a comes from the maps package.
+# and install sf. 地图上不画国与国之间的界线 | no line between States is drawn on a map. 图 2a 的陆地取自 maps 包 | the land of Fig. 2a comes from the maps package.
 #   EEZ_SHP=/path/to/eez_v12_0_360.shp Rscript R/14_figures.R
 
 source("R/00_settings.R")
@@ -116,7 +116,14 @@ if (nzchar(eez_file) && file.exists(eez_file) && requireNamespace("sf", quietly 
   eez <- sf::st_read(eez_file, quiet = TRUE)
   box <- sapply(sf::st_geometry(eez), sf::st_bbox)
   eez <- eez[!(box["xmax", ] < 140 | box["xmin", ] > 290 | box["ymax", ] < -55 | box["ymin", ] > 5), ]   # 地图范围内 | within the map
-  outline <- as.data.frame(sf::st_coordinates(sf::st_cast(sf::st_geometry(eez), "MULTILINESTRING")))
+  # 地图上不画国与国之间的界线：相邻的专属经济区合并成一个面，只画它的外缘。各面先简化到 0.01°，
+  # 合并后外扩再内缩 0.05°，消去相邻两区之间的细缝；宽度小于 0.1° 的缺口与小岛的岸线随之消失
+  # No line between States is drawn on a map: adjacent EEZs are merged into one area and only its outer limit is drawn.
+  # The polygons are simplified to 0.01°, merged, and buffered out and back in by 0.05°, which closes the narrow gaps
+  # between adjacent zones; gaps narrower than 0.1° and the coastlines of small islands go with them
+  eez_area <- suppressWarnings(suppressMessages(sf::st_union(sf::st_make_valid(sf::st_simplify(sf::st_make_valid(sf::st_geometry(eez)), dTolerance = 0.01)))))
+  eez_area <- suppressWarnings(suppressMessages(sf::st_buffer(sf::st_buffer(eez_area, 0.05), -0.05)))
+  outline <- as.data.frame(sf::st_coordinates(sf::st_cast(eez_area, "MULTILINESTRING")))
   outline$piece <- interaction(outline[, setdiff(names(outline), c("X", "Y"))], drop = TRUE)              # 每段线一组 | one group per line piece
 }
 # 公约区边界：WCPFC 实线、IATTC 虚线，交集是重疊区 | convention-area boundaries: WCPFC solid, IATTC dashed; the intersection is the overlap area
@@ -203,7 +210,8 @@ p2a <- ggplot() +
   geom_path(data = outlines, aes(x, y, group = region), linewidth = 0.55) +
   # W 与 T 船队的分界用细实线；虚线在本图只表示 c) 的目标参考点 | a thin solid line separates fleets W and T; in this figure a dashed line means the target reference point of panel c only
   annotate("segment", x = 140, xend = 210, y = -10, yend = -10, linewidth = 0.3) +
-  geom_polygon(data = land, aes(long, lat, group = group), fill = "grey86", colour = "grey40", linewidth = 0.1) +
+  # 陆地的边线与填色同色，国界线因此不显示 | the outline of the land has the colour of its fill, so no border between States shows
+  geom_polygon(data = land, aes(long, lat, group = group), fill = "grey86", colour = "grey86", linewidth = 0.1) +
   geom_segment(data = moves, aes(x, y, xend = xend, yend = y), linewidth = 0.45, arrow = arrow(length = unit(1.6, "mm"), ends = "both", type = "closed")) +
   geom_text(data = region_names, aes(x, y, label = label), fontface = "bold", size = 3.0, family = FONT, lineheight = 0.95) +
   geom_text(data = fleet_names, aes(x, y, label = label), size = 2.65, family = FONT, lineheight = 0.95) +
