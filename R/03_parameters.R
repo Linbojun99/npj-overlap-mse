@@ -50,8 +50,8 @@ groups <- c("WT", "OW", "OI", "E")
 group_area <- c(1L, 2L, 2L, 3L)
 fleet_group <- c(1L, 2L, 3L, 4L, 1L)                    # 每支船队所在的组 | group of each fleet
 effort_end <- c(WT = 1, OW = .2, OI = .1, E = .3)       # 历史末年各组的相对容量 | relative capacity of the groups at the end of the history
-# T 的历史渔获占 R1 与 R2 渔获的 12%（WCPFC22-2025-21 第 3 页）；04 由此推得 T 在 R1 容量中的比例（0.143）
-# The catch of fleet T is 12% of the catch of R1 and R2 in the history (WCPFC22-2025-21, p. 3); step 04 derives from it
+# T 的历史渔获占 R1 与 R2 渔获的 12%（WCPFC22-2025-21 第 7 页）；04 由此推得 T 在 R1 容量中的比例（0.143）
+# The catch of fleet T is 12% of the catch of R1 and R2 in the history (WCPFC22-2025-21, p. 7); step 04 derives from it
 # the fraction of the capacity in R1 that belongs to fleet T (0.143)
 t_share <- .12
 effort_creep <- 1.01                                    # 可捕系数每年增长 1% | catchability growth 1% per year
