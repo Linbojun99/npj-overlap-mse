@@ -1,6 +1,6 @@
-# 08_effects.R — 配对效应、边际效应、补充表 9 与 16，以及正文中的数字（图 4、5，补充图 2–4，补充表 7–10、16、17）
-# 08_effects.R — paired effects, marginal effects, Supplementary Tables 9 and 16, and the numbers quoted in the Article
-#                (Figs 4 and 5, Supplementary Figs 2–4, Supplementary Tables 7–10, 16 and 17)
+# 08_effects.R — 配对效应、边际效应、补充表 6、9 与 16，以及正文中的数字（图 4、5，补充图 2–4，补充表 6–10、16、17）
+# 08_effects.R — paired effects, marginal effects, Supplementary Tables 6, 9 and 16, and the numbers quoted in the
+#                Article (Figs 4 and 5, Supplementary Figs 2–4, Supplementary Tables 6–10, 16 and 17)
 #
 # 需要 07 对 12 个配置各运行一次（N_REP 相同）| needs step 07 run once for each of the 12 configurations (same N_REP)
 # 配对：同一 MP、同一重复内比较（随机数相同）；效应先在重复内平均，再跨重复求均值与 MCSE。
@@ -34,6 +34,8 @@ absolute <- all_metrics |>
 
 # ---- 3. 相对情景 C07（S1–S4 全关）的配对效应（补充图 2、3，补充表 17）----
 # ---- 3. paired effects against C07 (Supplementary Figs 2 and 3, Supplementary Table 17) ----
+# outside_W_fraction 是 OI 与 E 船队占总渔获的比例，不含 T 船队 | outside_W_fraction is the share of fleets OI and E in
+# total catch, without fleet T
 outcomes <- c("mean_D", "D_overlap", "relative_catch", "mae_target", "outside_W_fraction")
 paired <- list()
 for (o in outcomes) {
@@ -153,4 +155,78 @@ cat("largest MCSE:", round(100 * max(t16$mcse), 3), "percentage points | reporti
     sum(abs(tested$estimate) > 1.96 * tested$mcse), "of", nrow(tested), "intervals of ±1.96 MCSE exclude zero | S3:",
     sum(abs(tested_S3$estimate) > 1.96 * tested_S3$mcse), "of", nrow(tested_S3), "\n")
 print(as.data.frame(tested_S3 |> filter(abs(estimate) <= 1.96 * mcse) |> transmute(config_id, mp = substr(mp, 1, 4), value)))   # S3 的区间含零的格 | cells of S3 whose interval includes zero
+
+# ---- 10. 报告误差对 SB/SB_F=0 估计值偏差的效应（正文结果与补充表 8 的表注）----
+# ---- 10. effect of reporting error on the bias of the estimate of SB/SB_F=0 (Article Results, note of Supplementary Table 8) ----
+# 偏差 = 第 11–20 年估计值与真实值之差的均值，两者用同一个固定的未捕捞水平（06 的 estimation_bias_fixed）。
+# 少报或多报与准确上报配对，其余因子固定，先在重复内对其余因子平均。
+# Bias = mean difference between the estimated and the true value over years 11–20, both with the same fixed unfished
+# level (estimation_bias_fixed of step 06). Under- or over-reporting is paired with accurate reporting with the other
+# factors fixed, and averaged over the other factors within replicate.
+bias_keys <- c("config_id", "mp", "rep", "S1", "S3", "S4")
+bias_base <- all_metrics[all_metrics$S2 == 0, c(bias_keys, "estimation_bias_fixed")]; names(bias_base)[ncol(bias_base)] <- "accurate"
+estimate_bias <- list()
+for (level in c(-1, 1)) {
+  z <- inner_join(all_metrics[all_metrics$S2 == level, c(bias_keys, "estimation_bias_fixed")], bias_base, by = bias_keys)
+  estimate_bias[[as.character(level)]] <- z |>
+    group_by(config_id, mp, rep) |>                                     # 重复内 | within replicate
+    summarise(delta = mean(estimation_bias_fixed - accurate), accurate = mean(accurate), .groups = "drop") |>
+    group_by(config_id, mp) |>
+    summarise(estimate = mean(delta), n_rep = n(), mcse = sd(delta) / sqrt(n()), bias_accurate = mean(accurate), .groups = "drop") |>
+    mutate(contrast = ifelse(level == -1, "S2-", "S2+"))
+}
+estimate_bias <- bind_rows(estimate_bias)
+write.csv(estimate_bias, file.path(dest, "estimate_bias.csv"), row.names = FALSE)
+cat("\n== bias of the estimate of SB/SB_F=0, reference case: change with under-reporting (S2-) and over-reporting (S2+), percentage points ==\n")
+print(as.data.frame(estimate_bias |> filter(config_id == "reference") |>
+  transmute(mp = substr(mp, 1, 4), contrast, change = round(100 * estimate, 2), mcse = round(100 * mcse, 3),
+            accurate_reporting = round(100 * bias_accurate, 2)) |> arrange(mp, contrast)))
+
+# ---- 11. 补充表 6：配对对比的最大 MCSE，以及重复数的事后核对（补充说明 4）----
+# ---- 11. Supplementary Table 6: largest MCSE of the paired contrasts, and the check of the number of replicates
+#          (Supplementary Note 4) ----
+# 在每个配置、每个候选 MP 内按重复配对：(a) 每个情景与 S1–S4 全关的情景比较；(b) 一个因子的每个非基准水平与其
+# 基准水平比较，其余三个因子固定。对三个结果分别取这些对比、四个候选 MP 和 12 个配置中最大的 MCSE。
+# Within each configuration and candidate MP the scenarios are paired by replicate: (a) each scenario against the
+# scenario with S1–S4 off; (b) each non-baseline level of one factor against its baseline level with the other three
+# factors fixed. For each of the three outcomes the largest MCSE is taken across these contrasts, the four candidate
+# MPs and the 12 configurations.
+precision_outcomes <- c(mean_D = "SB/SB_F=0", D_overlap = "SB/SB_F=0 in the overlap region", relative_catch = "Catch")
+precision_target <- c(mean_D = 0.001, D_overlap = 0.002, relative_catch = 0.002)   # 精度目标，比值单位 | precision targets as ratios
+baseline_level <- c(S1 = "0", S2 = "0", S3 = "0", S4 = "off")
+largest_mcse <- required_replicates <- setNames(numeric(3), names(precision_outcomes))
+n_first <- min(50, max(all_metrics$rep))               # 用前 50 个重复核对重复数 | the first 50 replicates check the number
+for (cid in unique(all_metrics$config_id)) for (m in unique(all_metrics$mp)) {
+  g <- all_metrics[all_metrics$config_id == cid & all_metrics$mp == m, c("rep", FACTORS, names(precision_outcomes))]
+  g <- g[order(g$rep), ]
+  cells <- split(g, paste(g$S1, g$S2, g$S3, g$S4))      # 36 个情景，各按重复排序 | 36 scenarios, each ordered by replicate
+  stopifnot(length(cells) == 36)
+  for (k in names(cells)) {
+    levels_k <- strsplit(k, " ")[[1]]
+    references <- paste(baseline_level, collapse = " ")                 # (a) 全关 | all factors off
+    for (i in seq_along(FACTORS)) if (levels_k[i] != baseline_level[i]) {   # (b) 一个因子回到基准水平 | one factor back to its baseline
+      one_back <- levels_k; one_back[i] <- baseline_level[i]
+      references <- c(references, paste(one_back, collapse = " "))
+    }
+    for (r in setdiff(unique(references), k)) {
+      stopifnot(identical(cells[[k]]$rep, cells[[r]]$rep))              # 同一重复配对 | paired by the same replicate
+      delta <- as.matrix(cells[[k]][names(precision_outcomes)]) - as.matrix(cells[[r]][names(precision_outcomes)])
+      largest_mcse <- pmax(largest_mcse, apply(delta, 2, sd) / sqrt(nrow(delta)))
+      # 所需重复数 = 1.25 × 前 50 个重复的配对差的方差 / 精度目标的平方
+      # required number = 1.25 × variance of the paired differences in the first 50 replicates / squared precision target
+      required_replicates <- pmax(required_replicates, 1.25 * apply(delta[seq_len(n_first), , drop = FALSE], 2, var) / precision_target^2)
+    }
+  }
+}
+table6 <- data.frame(Outcome = unname(precision_outcomes), `Largest MCSE` = sprintf("%.3f", 100 * largest_mcse),
+                     `Precision target` = sprintf("%.3f", 100 * precision_target),
+                     Unit = c("percentage points", "percentage points", "% of the total catch in the final year of the history"),
+                     check.names = FALSE)
+write.csv(table6, file.path(dest, "supplementary_table_6.csv"), row.names = FALSE)
+cat("\n== Supplementary Table 6: largest MCSE against the precision targets ==\n")
+print(table6, right = FALSE)
+# 规则：向上取整到 50 的倍数，范围 300–2,000 | rule: round up to a multiple of 50 within 300–2,000
+largest_requirement <- ceiling(max(required_replicates))
+cat("replicates required from the first", n_first, "replicates, by outcome:", round(required_replicates, 3),
+    "| largest:", largest_requirement, "| by the rule:", min(2000, max(300, 50 * ceiling(largest_requirement / 50))), "\n")
 cat("08 done:", dest, "\n")

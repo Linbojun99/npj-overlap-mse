@@ -43,9 +43,10 @@ estimation_movement <- cfg$estimation_movement          # mean：估计方法用
 # OW and OI: R2 under WCPFC and IATTC measures; E: R3
 fleets <- c("W", "OW", "OI", "E", "T")
 fleet_area <- c(1L, 2L, 2L, 3L, 1L)
-# W 与 T 同在 R1、选择性相同，渔获一并上报 WCPFC，因此容量、观测误差与实施误差按四组给出：WT（W 与 T 合计）、OW、OI、E
-# Fleets W and T fish R1 with the same selectivity and report their catch together to WCPFC, so capacity, observation
-# error and implementation error are given for four groups: WT (fleets W and T together), OW, OI and E
+# W 与 T 同在 R1、选择性相同；模型把两者的渔获合为一组观测，因此容量、观测误差与实施误差按四组给出：
+# WT（W 与 T 合计）、OW、OI、E
+# Fleets W and T fish R1 with the same selectivity, and the model observes their catch as one group, so capacity,
+# observation error and implementation error are given for four groups: WT (fleets W and T together), OW, OI and E
 groups <- c("WT", "OW", "OI", "E")
 group_area <- c(1L, 2L, 2L, 3L)
 fleet_group <- c(1L, 2L, 3L, 4L, 1L)                    # 每支船队所在的组 | group of each fleet

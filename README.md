@@ -13,7 +13,7 @@ for c in reference adult_M_0.24 adult_M_0.36 adult_M_0.54 steepness_0.65 steepne
          connectivity_0.5 connectivity_2 selectivity_2.5 selectivity_4.5 errors movement_information; do
   CONFIG=$c N_REP=300 Rscript R/07_experiment.R > output/07_$c.log &
 done; wait                                # main experiment: 36 scenarios in each configuration
-Rscript R/08_effects.R                    # effects, Supplementary Tables 9 and 16
+Rscript R/08_effects.R                    # effects, Supplementary Tables 6, 9 and 16
 N_REP=300 Rscript R/09_fixed_shares.R     # fixed shares under MP-B (Supplementary Table 12)
 for c in adult_M_0.24 adult_M_0.36 adult_M_0.54 steepness_0.65 steepness_0.95 \
          connectivity_0.5 connectivity_2 selectivity_2.5 selectivity_4.5 errors movement_information; do

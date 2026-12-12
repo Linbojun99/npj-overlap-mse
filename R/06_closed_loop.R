@@ -253,6 +253,9 @@ for (cell_id in RUN_CELLS) {
           decision_year = decision_year, cl_lower = cl_lower, cl_upper = cl_upper, rs = rs,
           hcr_tac = hcr_tac, tac = tac, C_total = C,
           not_managed = if (C > 0) sum(catch[uncapped]) / C else 0,
+          # OI 与 E 船队占总渔获的比例，不含 T 船队；MP 范围外的渔获（OI、E、T）见下面的 catch_outside_MP
+          # share of fleets OI and E in total catch, without fleet T; the catch outside the MP (OI, E and T) is
+          # catch_outside_MP below
           outside_W = if (C > 0) sum(catch[c("OI", "E")]) / C else 0,
           exceed = if (finite_sum > 0) sum(pmax(catch[controlled] - targets[controlled], 0)) / finite_sum else 0,
           uncaught = if (finite_sum > 0) sum(pmax(targets[controlled] - catch[controlled], 0)) / finite_sum else 0,
